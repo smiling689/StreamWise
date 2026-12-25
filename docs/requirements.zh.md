@@ -91,7 +91,7 @@
   - **PSNR**：用 `ffmpeg -lavfi psnr` 计算各档位相对源视频的 PSNR，按实际播放档位加权得到会话 PSNR
   - QoE（线性模型）：`QoE = Σ q(R_k) − μ·Σ rebuffer_k − Σ |q(R_{k+1}) − q(R_k)|`
 - [x] **T-03** 在不同带宽下对比各 ABR 算法并出图
-- [~] **T-04** Wireshark 抓包，展示协议交互与 TCP 吞吐变化
+- [x] **T-04** Wireshark 抓包，展示协议交互与 TCP 吞吐变化
 
 ## 6. 演示（第 16 周）
 

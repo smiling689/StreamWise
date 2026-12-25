@@ -91,7 +91,7 @@ The mandatory part plus three extensions worth 50 points in total (E-01, E-02, E
   - **PSNR**: compute each level's PSNR against the source with `ffmpeg -lavfi psnr`; weight by the levels actually played to get session PSNR
   - QoE (linear model): `QoE = Σ q(R_k) − μ·Σ rebuffer_k − Σ |q(R_{k+1}) − q(R_k)|`
 - [x] **T-03** Compare the ABR algorithms across bandwidths and produce charts
-- [~] **T-04** Wireshark capture showing the protocol exchange and TCP throughput behaviour
+- [x] **T-04** Wireshark capture showing the protocol exchange and TCP throughput behaviour
 
 ## 6. Demo (week 16)
 

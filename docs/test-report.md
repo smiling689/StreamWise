@@ -235,14 +235,49 @@ The throughput sweep over window size and RTT matches the sliding-window model w
 
 ## 9. Packet Capture (T-04)
 
-`tools/wireshark/streamwise.lua` decodes the protocol. It was checked on a synthetic capture
-of a full session (HELLO, WELCOME, GET_MANIFEST, MANIFEST, GET_SEGMENT, a SEGMENT spanning
-four TCP packets, a 404 ERROR, and BYE): all messages were decoded and reassembled
-correctly. A live capture needs the user to be a member of the `wireshark` group. The
-procedure is in the [user manual, §7](user-manual.md#7-packet-capture-with-wireshark).
+`tools/wireshark/streamwise.lua` decodes the protocol with Wireshark 3.x and 4.x (it
+includes a fallback for the `base` constants used by Wireshark 4.x). A live capture was
+taken on loopback while a headless buffer-based client streamed 18 segments from a server
+replaying `traces/drop.txt` (8 Mbit/s, dropping to 1 Mbit/s at t = 60 s). The dissector
+decoded all 41 StreamWise messages: the handshake, manifest exchange, 18
+GET_SEGMENT/SEGMENT pairs and BYE, with segments reassembled across many TCP packets:
 
-> TODO (team): add screenshots of a live capture — the decoded message list and a TCP
-> throughput graph across a bandwidth drop.
+```
+   12 0.445922869  127.0.0.1 → 127.0.0.1  StreamWise 103    HELLO id=1
+   14 0.446322537  127.0.0.1 → 127.0.0.1  StreamWise 166    WELCOME id=1
+   16 0.446508043  127.0.0.1 → 127.0.0.1  StreamWise 85     GET_MANIFEST id=2 bbb
+   17 0.446606255  127.0.0.1 → 127.0.0.1  StreamWise 4909   MANIFEST id=2
+   18 0.447802670  127.0.0.1 → 127.0.0.1  StreamWise 100    GET_SEGMENT id=3 bbb-240p-400k-0.ts
+   50 0.761101564  127.0.0.1 → 127.0.0.1  StreamWise 13982  SEGMENT id=3 (341596 bytes)
+   ...
+ 5242 54.652081889 127.0.0.1 → 127.0.0.1  StreamWise 103   GET_SEGMENT id=19 bbb-1080p-8000k-16.ts
+ 5823 69.278317202 127.0.0.1 → 127.0.0.1  StreamWise 3522  SEGMENT id=19 (5901696 bytes)
+ 5825 69.285226286 127.0.0.1 → 127.0.0.1  StreamWise 103   GET_SEGMENT id=20 bbb-1080p-5000k-17.ts
+ 6228 94.970980504 127.0.0.1 → 127.0.0.1  StreamWise 12326 SEGMENT id=20 (3289060 bytes)
+ 6230 99.984929086 127.0.0.1 → 127.0.0.1  StreamWise 82    BYE id=21
+```
+
+TCP payload throughput computed from the captured packets follows the configured link:
+about 8 Mbit/s until the drop at t ≈ 60.5 s, then about 1 Mbit/s. The client reacts on
+the next request by switching from 1080p/8000k to 1080p/5000k.
+
+![TCP throughput during a bandwidth drop](figures/wireshark-throughput-drop.png)
+
+An encrypted capture (AES-256-GCM + PSK) shows `HELLO`/`WELCOME` in plaintext and every
+later message as `[encrypted]` with its ciphertext and GCM tag:
+
+```
+HELLO id=1
+WELCOME id=1
+GET_MANIFEST [encrypted] id=2 (19 bytes)
+MANIFEST [encrypted] id=2 (4843 bytes)
+GET_SEGMENT [encrypted] id=3 (34 bytes)
+SEGMENT [encrypted] id=3 (341612 bytes)
+```
+
+The capture procedure is in the [user manual, §7](user-manual.md#7-packet-capture-with-wireshark).
+Capture files and decoded lists are runtime artifacts (`results/t04/`) and stay out of
+version control.
 
 ## 10. Reproducing the Results
 
