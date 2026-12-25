@@ -58,6 +58,7 @@ streamwise-client --name c3 --transport window --connections 2
 - [Intelligent ABR](docs/intelligent-abr.md): Q-learning ABR, simulator, training and evaluation (extension E-01)
 - [Encryption](docs/encryption.md): AES-256-GCM handshake, record format, tests and cost (extension E-02)
 - [Sliding window](docs/sliding-window.md): chunked transport, selective repeat, window/RTT and fault evaluation (extension E-03)
+- [Poster](poster/streamwise-poster-v2.pdf) (A0) and its section-by-section guide ([中文](docs/poster-guide.zh.md))
 - [Requirement checklist](docs/requirements.md) ([中文](docs/requirements.zh.md))
 - [Assignment](docs/assignment.md) ([中文](docs/assignment.zh.md))
 
