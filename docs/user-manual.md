@@ -166,6 +166,35 @@ the non-adaptive baseline `fixed:3` (always 720p); clients 2 and 3 are muted. Du
 the adaptive clients switch down while the fixed client stalls. Logs go to `logs/demo-<time>/`. Press
 Ctrl-C to stop everything.
 
+### Enhanced four-client demo with a live dashboard
+
+```bash
+scripts/demo_enhanced.sh                        # 4 clients + live dashboard, full 180 s
+SEGMENTS=18 scripts/demo_enhanced.sh            # quick rehearsal across the 50 s drop
+scripts/demo_enhanced.sh traces/drop_recover.txt 9001
+```
+
+This starts the same globally shaped server and **four** player windows: `throughput`,
+`buffer` (BBA-0), `fixed:3`, and `qlearning` (the checked-in `models/qlearning-bbb.json`).
+A fifth window runs `scripts/demo_dashboard.py`, which plots the configured bandwidth
+trace, the measured aggregate throughput, and the requested bitrate of each ABR; its
+status table shows the resolution currently being played by each client (or an active
+stall). All four players are muted so the dashboard remains readable; add narration in
+post-production if needed.
+
+The script is sized for a 2560x1440 desktop (four 580x380 player frames at the top,
+dashboard below). WSLg/SDL ignores ffplay's `-left`/`-top`, so the script also runs
+`scripts/demo_layout.py`, a small X11 helper that moves and resizes the visible
+Windows frames by title after they appear. `WIN_W`/`WIN_H` are the visible frame
+sizes (including the ~76x97 px WSLg decoration); override `WIN_W`, `WIN_H`, `DASH_X`,
+`DASH_Y`, `DASH_W`, and `DASH_H` for other screens, and `X1`–`X4` for the four player
+x positions (for a 1920px screen use e.g.
+`X1=10 X2=480 X3=950 X4=1420 WIN_W=450 WIN_H=307 DASH_Y=370 DASH_H=680`). Each client writes its own SQLite log under
+`logs/demo-enhanced-<time>/`; the dashboard reads those logs with read-only SQLite
+connections. It requires an interactive matplotlib backend (TkAgg/QtAgg); if none is
+found it falls back to saving `dashboard.png` in the log directory. Press Ctrl-C to stop
+all processes.
+
 ## 6. Experiments and Report
 
 ```bash
