@@ -1,0 +1,934 @@
+% StreamWise course-project poster — classic three-column academic layout
+% Compile with XeLaTeX (two passes):
+%   xelatex streamwise-poster.tex
+\documentclass[10pt]{article}
+
+\usepackage[a0paper,landscape,left=14mm,right=14mm,top=12mm,bottom=30mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{Latin Modern Mono}
+\usepackage{amsmath,amssymb}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,backgrounds,decorations.pathreplacing}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{array}
+\usepackage{ragged2e}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\fboxsep}{0.16cm}
+\hyphenpenalty=500
+\exhyphenpenalty=500
+\emergencystretch=1.8em
+
+% ---------------------------------------------------------------------------
+% Palette
+% ---------------------------------------------------------------------------
+\definecolor{swink}{HTML}{1C2832}
+\definecolor{swnavy}{HTML}{102A3A}
+\definecolor{swteal}{HTML}{0E7C76}
+\definecolor{swamber}{HTML}{B5791E}
+\definecolor{swbg}{HTML}{EEF2F4}
+\definecolor{swrule}{HTML}{D0DAE1}
+\definecolor{swmuted}{HTML}{5B6873}
+\definecolor{swtint}{HTML}{E7F1F0}
+\definecolor{swseriesblue}{HTML}{2E6FBE}
+\definecolor{swseriesorange}{HTML}{D96F2B}
+\definecolor{swseriesgreen}{HTML}{1C9A76}
+\definecolor{swseriesgray}{HTML}{7F8D9B}
+
+\colorlet{swheading}{swnavy}
+\colorlet{swtitlefg}{white}
+\colorlet{swtitleaccent}{swteal!45!white}
+\colorlet{swtealtext}{swteal!80!black}
+\colorlet{sworangetext}{swseriesorange!80!black}
+\colorlet{swline}{swink!60}
+\colorlet{swlinefaint}{swink!32}
+
+\pagecolor{swbg}
+
+% ---------------------------------------------------------------------------
+% Blocks and typography
+% ---------------------------------------------------------------------------
+\newtcolorbox{swblock}[1]{
+  enhanced,
+  width=\linewidth,
+  colback=white,
+  colframe=swrule,
+  boxrule=0.65pt,
+  arc=2.0mm,
+  outer arc=2.0mm,
+  left=4.2mm, right=4.2mm, top=2.4mm, bottom=3.0mm,
+  title={#1},
+  colbacktitle=swtint,
+  coltitle=swheading,
+  fonttitle=\sffamily\bfseries\fontsize{24}{28}\selectfont,
+  toptitle=1.5mm, bottomtitle=1.6mm,
+  titlerule=0pt,
+  before skip=0pt, after skip=0pt
+}
+
+\newcommand{\blocktext}{\fontsize{19.6}{24.8}\selectfont\color{swink}\raggedright}
+\newcommand{\leadin}[1]{%
+  {\fontsize{20.2}{25.5}\selectfont\bfseries\color{swnavy}#1\par}%
+  \vspace{0.13cm}%
+}
+\newcommand{\figcaption}[1]{%
+  {\centering\sffamily\fontsize{14}{17}\selectfont
+   \color{swmuted}#1\par}%
+}
+\newcommand{\notesbox}[1]{%
+  \par\vspace{0.11cm}%
+  \noindent\colorbox{swtint!55!white}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{0.06cm}%
+      {\fontsize{15.3}{19}\selectfont\color{swink}\raggedright #1\par}%
+      \vspace{0.06cm}%
+    }%
+  }\par
+}
+
+\tikzset{
+  archnode/.style={draw=swrule, line width=0.04cm, fill=white,
+    rounded corners=0.10cm, align=center, inner sep=0.07cm,
+    font=\sffamily\fontsize{14.7}{17.6}\selectfont, text=swink},
+  archstore/.style={archnode, fill=swtint!75!white},
+  archflow/.style={-{Latex[length=3.0mm,width=2.1mm]}, draw=swink!55, line width=0.05cm},
+  strongflow/.style={-{Latex[length=3.4mm,width=2.5mm]}, draw=swteal, line width=0.085cm},
+  archhead/.style={font=\sffamily\bfseries\fontsize{15.2}{18.5}\selectfont, text=swheading}
+}
+
+\begin{document}
+\thispagestyle{empty}
+
+% ===========================================================================
+% TITLE BAND (full bleed via overlay)
+% ===========================================================================
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[swnavy] (current page.north west) rectangle ([yshift=-8.85cm]current page.north east);
+  \draw[swteal, line width=0.12cm]
+    ([yshift=-8.85cm]current page.north west) -- ([yshift=-8.85cm]current page.north east);
+  \node[anchor=center, text=swtitlefg, align=center,
+        font=\sffamily\bfseries\fontsize{41}{46}\selectfont, inner sep=0pt]
+    at ([yshift=-1.98cm]current page.north)
+    {StreamWise: AI-Driven Adaptive Streaming over a Custom TCP Protocol};
+  \node[anchor=center, text=white,
+        font=\sffamily\bfseries\fontsize{17.5}{21}\selectfont, inner sep=0pt]
+    at ([yshift=-4.26cm]current page.north) {Team StreamWise};
+  \node[anchor=center, text=white!84!swnavy,
+        font=\sffamily\fontsize{13.5}{16.5}\selectfont, inner sep=0pt]
+    at ([yshift=-5.42cm]current page.north)
+    {CS3953 Computer Networks \quad\textperiodcentered\quad Topic 8 \quad\textperiodcentered\quad Course Project};
+  \node[anchor=center, text=swtitleaccent, align=center, text width=108cm,
+        font=\sffamily\itshape\fontsize{14.7}{18}\selectfont, inner sep=0pt]
+    at ([yshift=-7.05cm]current page.north)
+    {One invariant ties the stack together: quality may change between 5\,s segments,
+     but decoding, pacing and stall accounting must not.};
+\end{tikzpicture}
+\vspace*{8.18cm}
+
+% ===========================================================================
+% SYSTEM ARCHITECTURE (full width)
+% ===========================================================================
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont System architecture}
+\begingroup\blocktext
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % ---- panels ------------------------------------------------------------
+  \fill[swtint!28!white] (0,0) rectangle (22.2,-13.4);
+  \fill[swtint] (0,0) rectangle (22.2,-1.55);
+  \draw[swrule, line width=0.04cm] (0,0) rectangle (22.2,-13.4);
+  \draw[swteal, line width=0.05cm] (0,-1.55) -- (22.2,-1.55);
+  \node[anchor=west, archhead] at (0.48,-0.78)
+    {\textcolor{swteal}{OFFLINE}\quad ENCODE};
+
+  \fill[swtint!28!white] (23.5,0) rectangle (47.5,-13.4);
+  \fill[swtint] (23.5,0) rectangle (47.5,-1.55);
+  \draw[swrule, line width=0.04cm] (23.5,0) rectangle (47.5,-13.4);
+  \draw[swteal, line width=0.05cm] (23.5,-1.55) -- (47.5,-1.55);
+  \node[anchor=west, archhead] at (23.98,-0.78)
+    {\textcolor{swteal}{SERVER}\quad SERVE};
+
+  \fill[swtint!28!white] (48.8,0) rectangle (91.8,-13.4);
+  \fill[swtint] (48.8,0) rectangle (91.8,-1.55);
+  \draw[swrule, line width=0.04cm] (48.8,0) rectangle (91.8,-13.4);
+  \draw[swteal, line width=0.05cm] (48.8,-1.55) -- (91.8,-1.55);
+  \node[anchor=west, archhead] at (49.28,-0.78)
+    {\textcolor{swteal}{CLIENT $\times N$}\quad DECIDE \textperiodcentered\ PLAY};
+
+  \fill[swtint!28!white] (93.1,0) rectangle (114.5,-13.4);
+  \fill[swtint] (93.1,0) rectangle (114.5,-1.55);
+  \draw[swrule, line width=0.04cm] (93.1,0) rectangle (114.5,-13.4);
+  \draw[swteal, line width=0.05cm] (93.1,-1.55) -- (114.5,-1.55);
+  \node[anchor=west, archhead] at (93.58,-0.78)
+    {\textcolor{swteal}{LEARN + REPORT}};
+
+  % ---- offline media -----------------------------------------------------
+  \node[archnode, minimum width=19.4cm, minimum height=1.95cm] (o-src) at (11.1,-2.90)
+    {\textbf{Source video}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont 1080p \textperiodcentered\ 30\,fps \textperiodcentered\ 180\,s}};
+  \node[archnode, minimum width=19.4cm, minimum height=2.25cm] (o-ff) at (11.1,-5.35)
+    {\textbf{FFmpeg ladder}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont 6 levels $\times$ 5\,s GOP \textperiodcentered\ IDR-aligned}};
+  \node[archstore, minimum width=19.4cm, minimum height=2.75cm] (o-store) at (11.1,-8.42)
+    {\textbf{media/}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont 36 segments $\times$ 6 levels}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont manifest.json + quality.json}};
+  \draw[archflow] (o-src.south) -- (o-ff.north);
+  \draw[archflow] (o-ff.south) -- (o-store.north);
+  \node[anchor=north, align=center, text=swmuted,
+        font=\sffamily\itshape\fontsize{11.3}{14.2}\selectfont, text width=19.8cm]
+    at (11.1,-10.35)
+    {150-frame GOP \textperiodcentered\ keyframe first \textperiodcentered\ continuous timestamps\\
+     manifest stores exact bytes incl.\ 128\,kbps audio + TS overhead};
+
+  % ---- server ------------------------------------------------------------
+  \node[archnode, minimum width=10.4cm, minimum height=2.15cm] (s-cat) at (29.75,-3.00)
+    {\textbf{Catalog}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont manifest + exact size checks}};
+  \node[archnode, minimum width=10.4cm, minimum height=2.15cm] (s-shape) at (41.25,-3.00)
+    {\textbf{Token bucket}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont replays bandwidth trace}};
+  \node[archnode, minimum width=21.8cm, minimum height=2.3cm] (s-handler) at (35.5,-5.95)
+    {\textbf{Connection handler}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont one asyncio task per client \textperiodcentered\ replies in request order}};
+  \node[archstore, minimum width=21.8cm, minimum height=2.2cm] (s-log) at (35.5,-9.15)
+    {\textbf{SQLite transmission log}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont bytes \textperiodcentered\ rate \textperiodcentered\ status \textperiodcentered\ timing}};
+  \draw[archflow] (s-cat.south) -- (s-cat.south |- s-handler.north);
+  \draw[archflow] (s-shape.south) -- (s-shape.south |- s-handler.north);
+  \draw[archflow] (s-handler.south) -- (s-log.north);
+  \node[anchor=north, align=center, text=swmuted,
+        font=\sffamily\itshape\fontsize{11.3}{14.2}\selectfont, text width=21.8cm]
+    at (35.5,-10.62)
+    {catalog checks every manifest segment at startup\\
+     slow client blocks only its own task};
+
+  % ---- client ------------------------------------------------------------
+  \node[archnode, minimum width=31.0cm, minimum height=1.95cm] (c-abr) at (69.65,-2.80)
+    {\textbf{ABR: choose(state) $\rightarrow$ level}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont throughput \textperiodcentered\ BBA-0 \textperiodcentered\ fixed 720p \textperiodcentered\ Q-learning (E-01)}};
+  \node[archnode, minimum width=11.2cm, minimum height=2.25cm] (c-dl) at (56.775,-5.95)
+    {\textbf{Downloader}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont segment or sliding window}};
+  \node[archnode, minimum width=7.8cm, minimum height=2.25cm] (c-cache) at (67.425,-5.95)
+    {\textbf{Cache}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont per session}};
+  \node[archnode, minimum width=7.8cm, minimum height=2.25cm] (c-feed) at (76.375,-5.95)
+    {\textbf{Feeder}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont ordered TS}};
+  \node[archnode, minimum width=8.0cm, minimum height=2.25cm] (c-play) at (85.425,-5.95)
+    {\textbf{ffplay}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont stdin pipe}};
+  \node[archnode, minimum width=39.0cm, minimum height=2.05cm] (c-pbm) at (69.65,-8.70)
+    {\textbf{PlaybackModel}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont authoritative clock: 5\,s startup \textperiodcentered\ buffer level \textperiodcentered\ exact stall timing}};
+  \node[archstore, minimum width=39.0cm, minimum height=1.65cm] (c-log) at (69.65,-11.20)
+    {\textbf{SQLite session log}: levels \textperiodcentered\ bytes \textperiodcentered\ timing \textperiodcentered\ stalls};
+
+  \draw[archflow, <->] (c-dl.north) -- (c-dl.north |- c-abr.south);
+  \node[anchor=west, font=\sffamily\fontsize{11.2}{13.5}\selectfont, text=swmuted]
+    at (57.05,-4.32) {state / level};
+  \draw[archflow] (c-dl.east) -- (c-cache.west);
+  \draw[archflow] (c-cache.east) -- (c-feed.west);
+  \draw[archflow] (c-feed.east) -- (c-play.west);
+  \draw[archflow, <->] (c-dl.south) -- (c-dl.south |- c-pbm.north);
+  \draw[archflow] (c-pbm.south) -- (c-log.north);
+
+  % ---- learn + report ----------------------------------------------------
+  \node[archstore, minimum width=18.6cm, minimum height=2.0cm] (l-logs) at (103.8,-2.85)
+    {\textbf{SQLite logs}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont server + client sessions}};
+  \node[archnode, minimum width=9.3cm, minimum height=2.55cm] (l-sim) at (98.65,-5.95)
+    {\textbf{Simulator}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont validated replay +}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont Q-learning training}};
+  \node[archnode, minimum width=9.3cm, minimum height=2.55cm] (l-report) at (109.05,-5.95)
+    {\textbf{Report}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont QoE \textperiodcentered\ PSNR}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont charts \& tables}};
+  \node[archstore, minimum width=9.3cm, minimum height=2.15cm] (l-qt) at (98.65,-9.25)
+    {\textbf{Q-table}\\[-1pt]{\fontsize{12.2}{14.8}\selectfont live ABR (E-01)}};
+  \draw[archflow] (98.65,-3.85) -- (98.65,-4.675);
+  \draw[archflow] (109.05,-3.85) -- (109.05,-4.675);
+  \draw[archflow] (l-sim.south) -- (l-qt.north);
+  \node[anchor=north, align=center, text=swmuted,
+        font=\sffamily\itshape\fontsize{11.3}{14.2}\selectfont, text width=19.4cm]
+    at (103.8,-10.85)
+    {offline path: logs + quality.json\\ feed evaluation and the shipped model};
+
+  % ---- cross-panel links -------------------------------------------------
+  \draw[archflow] (o-store.east) -- (22.85,-8.42) |- (24.55,-3.00) -- (s-cat.west);
+  \draw[strongflow, <->] (s-handler.east) -- (c-dl.west)
+    node[midway, above=0.04cm, font=\sffamily\bfseries\fontsize{13.6}{16.5}\selectfont, text=swheading] {TCP};
+\end{tikzpicture}
+\end{center}
+\vspace{-0.06cm}
+{\centering\sffamily\fontsize{14.6}{17.8}\selectfont\color{swmuted}
+Shared core: cache, player, transport and logs do not depend on the bitrate rule; each extension changes one component.\par}
+\endgroup
+\end{swblock}
+
+\vspace{0.42cm}
+
+% ===========================================================================
+% THREE COLUMNS
+% ===========================================================================
+\noindent
+\begin{minipage}[t]{0.325\textwidth}
+\vspace{0pt}
+
+% ---------------------------------------------------------------------------
+% 01 Media ladder
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}01}\quad Media ladder: one frame grid, six qualities}
+\begingroup\blocktext
+\leadin{Six levels share exact 5\,s / 150-frame GOP boundaries, so any level sequence concatenates into one valid MPEG-TS stream.}
+{\sffamily\fontsize{15.2}{18}\selectfont
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+\rowcolor{swtint}
+\textbf{Level} & \textbf{Resolution} & \textbf{Nominal} & \textbf{Measured} & \textbf{PSNR} \\
+0 & 426$\times$240 & 400 kbps & 0.60 Mbps & 35.06 dB \\
+1 & 640$\times$360 & 800 kbps & 0.99 Mbps & 37.66 dB \\
+2 & 854$\times$480 & 1.2 Mbps & 1.38 Mbps & 39.74 dB \\
+\rowcolor{swtint!45!white}
+3 & 1280$\times$720 & 2.5 Mbps & 2.65 Mbps & 43.41 dB \\
+4 & 1920$\times$1080 & 5.0 Mbps & 5.04 Mbps & 49.19 dB \\
+5 & 1920$\times$1080 & 8.0 Mbps & 7.97 Mbps & 51.55 dB \\
+\end{tabular*}\par}
+\vspace{0.11cm}
+\notesbox{\textbf{Why it switches cleanly.} Fixed 150-frame GOP
+(\texttt{-g 150 -sc\_threshold 0}), frame-number cuts, IDR first frame and TS
+discontinuity flag; \texttt{ffprobe} checks every segment. Manifest stores exact
+segment bytes, so audio + TS overhead is counted (400 kbps nominal $\rightarrow$
+600 kbps measured). The 240p rung keeps a 1 Mbps link sustainable.}
+\endgroup
+\end{swblock}
+
+\vspace{0.42cm}
+
+% ---------------------------------------------------------------------------
+% 02 Segment protocol
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}02}\quad Segment protocol format \& wire check}
+\begingroup\blocktext
+\leadin{A 16-byte big-endian envelope carries every request and response; TCP supplies ordering, the header supplies framing, integrity and extension bits.}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={align=center},font=\sffamily\fontsize{12.2}{14.6}\selectfont]
+  % ---- 16-byte header strip ---------------------------------------------
+  \node[fill=swteal, text=white, minimum width=4.1cm, minimum height=1.85cm, inner sep=0.02cm]
+    at (2.05,0) {\textbf{magic}\\[-1pt]{\fontsize{10.8}{12.6}\selectfont ``SW'' \textperiodcentered\ 2 B}};
+  \node[fill=swseriesblue!85!black, text=white, minimum width=2.7cm, minimum height=1.85cm, inner sep=0.02cm]
+    at (5.45,0) {\textbf{version}\\[-1pt]{\fontsize{10.8}{12.6}\selectfont 1 B}};
+  \node[fill=swseriesblue!85!black, text=white, minimum width=2.7cm, minimum height=1.85cm, inner sep=0.02cm]
+    at (8.15,0) {\textbf{type}\\[-1pt]{\fontsize{10.8}{12.6}\selectfont 1 B}};
+  \node[fill=swnavy, text=white, minimum width=9.1cm, minimum height=1.85cm, inner sep=0.02cm]
+    at (14.05,0) {\textbf{request\_id}\\[-1pt]{\fontsize{10.8}{12.6}\selectfont 4 B}};
+  \node[fill=swnavy!85, text=white, minimum width=9.1cm, minimum height=1.85cm, inner sep=0.02cm]
+    at (23.15,0) {\textbf{payload\_length}\\[-1pt]{\fontsize{10.8}{12.6}\selectfont 4 B}};
+  \node[fill=swamber, text=white, minimum width=9.1cm, minimum height=1.85cm, inner sep=0.02cm]
+    at (32.25,0) {\textbf{payload\_crc32}\\[-1pt]{\fontsize{10.8}{12.6}\selectfont 4 B}};
+  \node[anchor=north, text=swmuted, font=\sffamily\fontsize{11.2}{13.5}\selectfont]
+    at (18.4,-1.28)
+    {big-endian \textperiodcentered\ type bit 7 = encrypted payload \textperiodcentered\ CRC-32 over payload / ciphertext};
+  \node[anchor=north, text=swmuted, font=\sffamily\fontsize{11.2}{13.5}\selectfont]
+    at (18.4,-1.93)
+    {request payload $\le$ 4\,KiB \textperiodcentered\ response $\le$ 256\,MiB \textperiodcentered\ chunk payload $\le$ 1\,MiB};
+  \node[anchor=north, text=swink, font=\sffamily\fontsize{10.8}{13}\selectfont]
+    at (18.4,-2.63)
+    {\texttt{HELLO\,\textperiodcentered\,WELCOME\,\textperiodcentered\,GET\_MANIFEST\,\textperiodcentered\,MANIFEST\,\textperiodcentered\,GET\_SEGMENT\,\textperiodcentered\,SEGMENT\,\textperiodcentered\,GET\_CHUNK\,\textperiodcentered\,CHUNK\,\textperiodcentered\,ERROR\,\textperiodcentered\,BYE}};
+\end{tikzpicture}
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\fontsize{12.6}{15.2}\selectfont]
+  \node[rounded corners=0.10cm, fill=swtint, draw=swrule, line width=0.04cm,
+        minimum width=5.2cm, minimum height=1.08cm] at (4.9,0) {\textbf{CLIENT}};
+  \node[rounded corners=0.10cm, fill=swtint, draw=swrule, line width=0.04cm,
+        minimum width=5.2cm, minimum height=1.08cm] at (32.0,0) {\textbf{SERVER}};
+  \draw[dashed, swlinefaint, line width=0.045cm] (4.9,-0.61) -- (4.9,-11.05);
+  \draw[dashed, swlinefaint, line width=0.045cm] (32.0,-0.61) -- (32.0,-11.05);
+  \foreach \y in {-1.55,-4.08,-7.30} {
+    \draw[swline, line width=0.055cm, -{Latex[length=2.8mm,width=2.0mm]}] (4.9,\y) -- (32.0,\y);
+  }
+  \foreach \y in {-2.48,-5.00,-8.20} {
+    \draw[swline, line width=0.055cm, -{Latex[length=2.8mm,width=2.0mm]}] (32.0,\y) -- (4.9,\y);
+  }
+  \node[above=0.02cm] at (18.45,-1.55) {\texttt{HELLO}};
+  \node[below=0.02cm] at (18.45,-2.48) {\texttt{WELCOME}\quad{\color{swmuted}\itshape optional X25519 offer / answer}};
+  \node[above=0.02cm] at (18.45,-4.08) {\texttt{GET\_MANIFEST}};
+  \node[below=0.02cm] at (18.45,-5.00) {\texttt{MANIFEST}\quad{\color{swmuted}\itshape ladder \textperiodcentered\ segments \textperiodcentered\ exact sizes}};
+
+  \fill[swtint!35!white, draw=swrule, dashed, line width=0.04cm, rounded corners=0.10cm]
+    (1.15,-5.84) rectangle (35.75,-10.62);
+  \node[anchor=north west, text=swmuted, font=\sffamily\itshape\fontsize{11.6}{14}\selectfont]
+    at (1.42,-5.99) {for seq = 0\,{\ldots}\,35: wait for buffer \textperiodcentered\ ABR chooses level};
+  \node[above=0.02cm] at (18.45,-7.30) {\texttt{GET\_SEGMENT}};
+  \node[below=0.02cm] at (18.45,-8.20) {\texttt{SEGMENT}};
+  \node[anchor=north, text=swmuted, font=\sffamily\fontsize{11.4}{13.8}\selectfont] at (18.45,-9.25)
+    {paced by token bucket \textperiodcentered\ server logs bytes, rate, timing};
+\end{tikzpicture}
+\end{center}
+
+\notesbox{\textbf{Wire-level evidence.} Wireshark + Lua decoded 41 messages in an
+8$\rightarrow$1\,Mbps drop capture; TCP payload tracks the trace and the next
+request switches \texttt{8000k}$\rightarrow$\texttt{5000k}, matching the ABR log.
+Strict filename grammar + manifest lookup block path traversal; malformed frames
+close only that connection (63 tests + CI).}
+\endgroup
+\end{swblock}
+
+\vspace{0.42cm}
+
+% ---------------------------------------------------------------------------
+% 03 Runtime & playback
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}03}\quad Runtime \& playback model}
+\begingroup\blocktext
+\leadin{The link sets the download pace; an independent \texttt{PlaybackModel} sets the show clock and exact stall boundaries.}
+\begin{center}
+\begin{tikzpicture}[x=1.25cm,y=0.45cm,font=\sffamily\fontsize{12.2}{14.2}\selectfont]
+  \fill[swtint!32!white] (-0.45,-0.45) rectangle (25.55,21.3);
+  \foreach \gx in {0,5,10,15,20,25} {
+    \draw[swrule!55, line width=0.025cm] (\gx,0) -- (\gx,21);
+  }
+  \foreach \gy in {0,5,10,15,20} {
+    \draw[swrule!55, line width=0.025cm] (0,\gy) -- (25.55,\gy);
+  }
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (25.85,0);
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (0,21.5);
+  \foreach \gx/\lab in {0/0,5/5,10/10,15/15,20/20,25/25}
+    {\draw[swline, line width=0.04cm] (\gx,0) -- ++(0,-0.38);
+     \node[below=0.04cm, text=swmuted] at (\gx,0) {\lab};}
+  \foreach \gy/\lab in {0/0,5/5,10/10,15/15,20/20}
+    {\draw[swline, line width=0.04cm] (0,\gy) -- ++(-0.34,0);
+     \node[left=0.04cm, text=swmuted] at (0,\gy) {\lab};}
+  \node[rotate=90, anchor=south, text=swmuted] at (-2.18,10.5) {media (s)};
+  \node[text=swmuted] at (12.7,-1.85) {wall time (s)};
+  % arrival staircase (segments arrive at 2, 5, 9, 18 s)
+  \draw[swteal, line width=0.12cm, line join=round]
+    (0,0) -- (2,0) -- (2,5) -- (5,5) -- (5,10) -- (9,10) -- (9,15) --
+    (18,15) -- (18,20) -- (23,20);
+  % playback: starts t=2 with 5 s buffered; flat 17..18 is a stall
+  \draw[swnavy, line width=0.12cm, line join=round]
+    (0,0) -- (2,0) -- (17,15) -- (18,15) -- (23,20);
+  % stall highlight
+  \fill[swseriesorange!22!white] (17,14.45) rectangle (18,15.55);
+  \draw[swseriesorange, line width=0.085cm] (17,15) -- (18,15);
+  \node[anchor=north, text=sworangetext, font=\sffamily\bfseries\fontsize{12.2}{14.2}\selectfont]
+    at (17.5,14.32) {stall};
+  % startup marker
+  \draw[swteal!85, dashed, line width=0.05cm] (2,0) -- (2,5);
+  \fill[swteal] (2,5) circle (0.125cm);
+  \node[anchor=south west, text=swtealtext, font=\sffamily\fontsize{11.7}{13.8}\selectfont]
+    at (2.12,5.18) {start after 5\,s buffered};
+  % buffer annotation at t=6: arrived 10, played 4, gap 6
+  \draw[swink, {Latex[length=2.3mm,width=1.8mm]}-{Latex[length=2.3mm,width=1.8mm]}, line width=0.05cm]
+    (6,4) -- (6,10);
+  \node[anchor=south, text=swink, font=\sffamily\fontsize{11.9}{14}\selectfont] at (6,10.2) {buffer};
+  % legend
+  \draw[swteal, line width=0.10cm] (0.35,19.60) -- (1.55,19.60);
+  \node[anchor=west, text=swmuted] at (1.72,19.60) {arrived media};
+  \draw[swnavy, line width=0.10cm] (0.35,18.42) -- (1.55,18.42);
+  \node[anchor=west, text=swmuted] at (1.72,18.42) {played media};
+\end{tikzpicture}
+\end{center}
+\vspace{-0.06cm}
+{\centering\sffamily\fontsize{14}{17}\selectfont\color{swmuted}
+Vertical gap = buffer. Stall = playhead dry until the missing segment arrives;
+startup is excluded from stall time.\par}
+\vspace{0.10cm}
+\notesbox{\textbf{Runtime.} Server: one asyncio task per connection, token-bucket
+pacing, SQLite log on a background thread. Client: downloader waits for buffer
+space ($\le$30\,s gate), \texttt{ffplay} reads one continuous TS stream on stdin;
+per-session cache is deleted after playback and feeder release it. Rebuffering
+ratio $= T_{\text{stall}}/(T_{\text{play}}+T_{\text{stall}})$; headless mode uses
+the same clock.}
+\endgroup
+\end{swblock}
+
+\end{minipage}\hfill
+% ===========================================================================
+\begin{minipage}[t]{0.325\textwidth}
+\vspace{0pt}
+
+% ---------------------------------------------------------------------------
+% 04 Rule-based ABR flowcharts
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}04}\quad Rule-based ABR algorithms}
+\begingroup\blocktext
+\leadin{All policies implement \texttt{choose(AbrState)}\,$\rightarrow$\,\texttt{level} and compare the manifest's measured bandwidth (audio + TS included), not nominal encoder bitrate.}
+
+\tikzset{
+  fbox/.style={draw=swrule, line width=0.048cm, fill=white, rounded corners=0.10cm,
+    align=center, inner sep=0.08cm, text=swink,
+    font=\sffamily\fontsize{15.0}{18.2}\selectfont},
+  fstart/.style={fbox, fill=swtint!65!white},
+  fdec/.style={draw=swrule, line width=0.048cm, fill=swtint!65!white, diamond,
+    aspect=2.15, align=center, inner sep=0.04cm, text=swink,
+    font=\sffamily\fontsize{14.2}{17.2}\selectfont},
+  fflow/.style={-{Latex[length=3.0mm,width=2.0mm]}, draw=swink!65, line width=0.058cm},
+  flabel/.style={font=\sffamily\fontsize{12.8}{15.5}\selectfont, text=swmuted}
+}
+\begin{center}
+\begin{minipage}[t]{0.49\linewidth}
+\centering
+{\sffamily\bfseries\fontsize{17.0}{20.5}\selectfont\color{swseriesblue} Throughput-based}\par
+{\sffamily\fontsize{12.6}{15.5}\selectfont\color{swmuted} rate history \textperiodcentered\ harmonic mean of last 5 $\times$ 0.9}\par
+\vspace{0.20cm}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[fstart, minimum width=10.0cm, minimum height=1.16cm] (t0) at (0,0) {next segment};
+  \node[fdec, minimum width=7.0cm, minimum height=1.66cm] (t1) at (0,-2.55) {past downloads?};
+  \node[fbox, minimum width=4.1cm, minimum height=0.98cm] (tlo) at (7.15,-2.55) {level 0};
+  \node[fbox, minimum width=13.6cm, minimum height=1.42cm] (t2) at (0,-4.92)
+    {estimate = harmonic mean\\of last 5 throughputs};
+  \node[fbox, minimum width=13.2cm, minimum height=1.18cm] (t3) at (0,-6.86)
+    {budget = 0.9 $\times$ estimate};
+  \node[fbox, minimum width=14.4cm, minimum height=2.00cm] (t4) at (0,-9.12)
+    {highest level with\\measured bandwidth $\le$ budget\\{\fontsize{12.4}{15.2}\selectfont level 0 if none}};
+  \node[fstart, minimum width=10.2cm, minimum height=1.08cm] (t5) at (0,-11.12)
+    {\texttt{GET\_SEGMENT}};
+  \draw[fflow] (t0) -- (t1);
+  \draw[fflow] (t1.east) -- node[flabel, above=0.02cm] {no} (tlo.west);
+  \draw[fflow] (t1.south) -- node[flabel, right=0.05cm] {yes} (t2.north);
+  \draw[fflow] (t2) -- (t3);
+  \draw[fflow] (t3) -- (t4);
+  \draw[fflow] (t4) -- (t5);
+\end{tikzpicture}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\centering
+{\sffamily\bfseries\fontsize{17.0}{20.5}\selectfont\color{swseriesorange} BBA-0}\par
+{\sffamily\fontsize{12.6}{15.5}\selectfont\color{swmuted} buffer only \textperiodcentered\ reservoir 10\,s, cushion 14\,s}\par
+\vspace{0.20cm}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[fstart, minimum width=12.8cm, minimum height=1.30cm] (b0) at (0,0)
+    {next segment (buffer $B$, prev.\ $p$)};
+  \node[fdec, minimum width=5.4cm, minimum height=1.50cm] (b1) at (0,-2.35) {$B \le 10$\,s?};
+  \node[fbox, minimum width=4.1cm, minimum height=0.95cm] (blo) at (7.35,-2.35) {lowest level};
+  \node[fdec, minimum width=5.4cm, minimum height=1.50cm] (b2) at (0,-4.38) {$B \ge 24$\,s?};
+  \node[fbox, minimum width=4.3cm, minimum height=0.95cm] (bhi) at (7.45,-4.38) {highest level};
+  \node[fbox, minimum width=13.6cm, minimum height=1.40cm] (bmap) at (0,-6.48)
+    {$f(B)$ linear between\\$R_{\min}$ and $R_{\max}$ over 10--24\,s};
+  \node[fdec, minimum width=6.4cm, minimum height=1.60cm] (b3) at (0,-8.82)
+    {$f(B)$ crosses\\rate($p\pm1$)?};
+  \node[fbox, minimum width=4.5cm, minimum height=1.20cm] (bside) at (7.60,-8.82)
+    {step up / down\\to neighbour};
+  \node[fbox, minimum width=8.8cm, minimum height=1.00cm] (bkeep) at (0,-10.95)
+    {keep previous level $p$};
+  \draw[fflow] (b0) -- (b1);
+  \draw[fflow] (b1.east) -- node[flabel, above=0.02cm] {yes} (blo.west);
+  \draw[fflow] (b1.south) -- node[flabel, right=0.05cm] {no} (b2.north);
+  \draw[fflow] (b2.east) -- node[flabel, above=0.02cm] {yes} (bhi.west);
+  \draw[fflow] (b2.south) -- node[flabel, right=0.05cm] {no} (bmap.north);
+  \draw[fflow] (bmap) -- (b3);
+  \draw[fflow] (b3.east) -- node[flabel, above=0.02cm] {yes} (bside.west);
+  \draw[fflow] (b3.south) -- node[flabel, right=0.05cm] {no} (bkeep.north);
+\end{tikzpicture}
+\end{minipage}
+\end{center}
+\vspace{-0.04cm}
+\figcaption{Both rules read the same ABR state and return one level; fixed 720p
+(2.65\,Mbps measured) ignores state and serves as the non-adaptive baseline.}
+
+\notesbox{\textbf{Parameter choices.} BBA reservoir 10\,s = two segments; upper
+threshold $10+14=24$\,s stays below the 25\,s download gate so the top level is
+reachable, and hysteresis only switches when $f(B)$ crosses a neighbour rate.
+Q-learning (E-01) shares this interface and state.}
+\endgroup
+\end{swblock}
+
+\vspace{0.42cm}
+
+% ---------------------------------------------------------------------------
+% 05 Bandwidth, PSNR and rebuffering
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}05}\quad Bandwidth: PSNR \& rebuffering}
+\begingroup\blocktext
+\leadin{At every constant 1--8\,Mbps link both adaptive rules finish with zero stalls; fixed 720p freezes below 2.65\,Mbps and leaves 5--6\,dB unused at 8\,Mbps.}
+
+{\centering\sffamily\fontsize{14.2}{17}\selectfont
+\textcolor{swseriesblue}{\rule{0.60cm}{0.14cm}}\,\textcolor{swink}{throughput}\qquad
+\textcolor{swseriesorange}{\rule{0.60cm}{0.14cm}}\,\textcolor{swink}{BBA-0}\qquad
+\textcolor{swseriesgray}{\rule{0.60cm}{0.14cm}}\,\textcolor{swink}{fixed 720p}\par}
+\vspace{0.14cm}
+
+\begin{center}
+\begin{minipage}[t]{0.53\linewidth}
+\centering
+{\sffamily\bfseries\fontsize{15.6}{18.8}\selectfont PSNR vs.\ link rate}\par
+\vspace{0.10cm}
+\begin{tikzpicture}[x=1.20cm,y=0.70cm,font=\sffamily\fontsize{12.8}{15.3}\selectfont]
+  \foreach \pv/\lab in {35/35,40/40,45/45,50/50}
+    {\draw[swrule!75, line width=0.025cm] (0,{\pv-34}) -- (13.6,{\pv-34});
+     \node[left, text=swmuted] at (-0.15,{\pv-34}) {\lab};}
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (13.95,0);
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (0,18.8);
+  \foreach \xx/\lab in {1.25/1,4.85/2,8.45/4,12.05/8}
+    {\draw[swline, line width=0.04cm] (\xx,0) -- ++(0,-0.32);
+     \node[below=0.03cm, text=swmuted] at (\xx,0) {\lab};}
+  \node[text=swmuted] at (6.8,-1.95) {constant link rate (Mbps)};
+  \node[rotate=90, anchor=south, text=swmuted] at (-1.65,9.4) {PSNR (dB)};
+  % throughput 35.06 39.66 43.25 48.93
+  \draw[swseriesblue, line width=0.10cm]
+    (1.25,1.06) -- (4.85,5.66) -- (8.45,9.25) -- (12.05,14.93);
+  \foreach \x/\yy in {1.25/1.06,4.85/5.66,8.45/9.25,12.05/14.93}
+    {\filldraw[fill=swseriesblue, draw=white, line width=0.045cm] (\x,\yy) circle (0.125cm);}
+  % BBA 37.24 40.83 45.38 49.94
+  \draw[swseriesorange, line width=0.10cm]
+    (1.25,3.24) -- (4.85,6.83) -- (8.45,11.38) -- (12.05,15.94);
+  \foreach \x/\yy in {1.25/3.24,4.85/6.83,8.45/11.38,12.05/15.94}
+    {\filldraw[fill=swseriesorange, draw=white, line width=0.045cm] (\x,\yy) circle (0.125cm);}
+  % fixed 43.41
+  \draw[swseriesgray, line width=0.09cm] (0.3,9.41) -- (13.5,9.41);
+  \node[anchor=west, text=swseriesgray, font=\sffamily\bfseries\fontsize{10.5}{12.5}\selectfont]
+    at (9.65,8.75) {fixed 43.4\,dB};
+  \node[below=0.04cm, text=swseriesblue, font=\sffamily\bfseries\fontsize{10.4}{12.5}\selectfont]
+    at (1.25,1.06) {35.1};
+  \node[anchor=west, text=swseriesblue, font=\sffamily\bfseries\fontsize{10.4}{12.5}\selectfont]
+    at (12.22,14.93) {48.9};
+  \node[above=0.04cm, text=swseriesorange, font=\sffamily\bfseries\fontsize{10.4}{12.5}\selectfont]
+    at (1.25,3.24) {37.2};
+  \node[above=0.04cm, text=swseriesorange, font=\sffamily\bfseries\fontsize{10.4}{12.5}\selectfont]
+    at (12.05,15.94) {49.9};
+\end{tikzpicture}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.43\linewidth}
+\centering
+{\sffamily\bfseries\fontsize{15.6}{18.8}\selectfont Fixed 720p rebuffering}\par
+\vspace{0.10cm}
+\begin{tikzpicture}[x=1.05cm,y=0.170cm,font=\sffamily\fontsize{12.8}{15.3}\selectfont]
+  \foreach \yy/\lab in {0/0,20/20,40/40,60/60}
+    {\draw[swrule!75, line width=0.025cm] (0,\yy) -- (12.1,\yy);
+     \node[left, text=swmuted] at (-0.18,\yy) {\lab};}
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (12.35,0);
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (0,67);
+  \foreach \xx/\lab in {1.35/1,4.55/2,7.75/4,10.95/8}
+    {\draw[swline, line width=0.04cm] (\xx,0) -- ++(0,-2.1);
+     \node[below=0.03cm, text=swmuted] at (\xx,0) {\lab};}
+  \node[text=swmuted] at (6.1,-10.6) {constant link rate (Mbps)};
+  \node[rotate=90, anchor=south, text=swmuted] at (-1.75,34) {rebuffering (\%)};
+  \fill[swseriesgray] (0.35,0) rectangle (2.35,61.81);
+  \fill[swseriesgray] (3.55,0) rectangle (5.55,24.43);
+  \node[above, text=swink, font=\sffamily\bfseries\fontsize{12.0}{14}\selectfont] at (1.35,61.81) {61.8\%};
+  \node[above, text=swink, font=\sffamily\bfseries\fontsize{12.0}{14}\selectfont] at (4.55,24.43) {24.4\%};
+  \node[align=left, text=swmuted, font=\sffamily\fontsize{11.3}{13.8}\selectfont, anchor=west]
+    at (6.35,47)
+    {\textbf{\textcolor{swseriesblue}{throughput} \& \textcolor{swseriesorange}{BBA-0}}\\ are 0\% at\\ every rate};
+\end{tikzpicture}
+\end{minipage}
+\end{center}
+\vspace{-0.06cm}
+\figcaption{Constant-link sweep (1, 2, 4, 8\,Mbps): fixed 720p needs 2.65\,Mbps;
+adaptive throughput rises 35.1$\rightarrow$48.9\,dB, BBA-0 37.2$\rightarrow$49.9\,dB,
+both with 0\% rebuffering.}
+\vspace{0.14cm}
+
+\noindent\colorbox{swtint!42!white}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+\vspace{0.04cm}%
+{\sffamily\bfseries\fontsize{13.8}{16.8}\selectfont QoE per segment (average bitrate, Mbps) on constant links}\par\vspace{0.06cm}
+{\sffamily\fontsize{13.0}{15.7}\selectfont
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}
+\textbf{Link} & \textcolor{swseriesblue}{\textbf{throughput}} & \textcolor{swseriesorange}{\textbf{BBA-0}} & \textcolor{swseriesgray}{\textbf{fixed 720p}}\\
+\hline
+1 Mbps & −0.156 (0.40) & \textbf{−0.112} (0.74) & −64.714 (2.50; 61.8\% rebuf.)\\
+2 Mbps & \textbf{0.877} (1.18) & 0.819 (1.69) & −11.662 (2.50; 24.4\% rebuf.)\\
+4 Mbps & 2.244 (2.44) & \textbf{2.577} (3.40) & 1.883 (2.50)\\
+8 Mbps & 4.674 (4.87) & \textbf{6.613} (6.89) & 2.191 (2.50)\\
+\end{tabular*}}\par
+\vspace{0.04cm}%
+}}\par
+
+\vspace{0.06cm}
+\noindent\colorbox{swtint!42!white}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+\vspace{0.04cm}%
+\begin{minipage}[t]{0.495\linewidth}
+{\sffamily\bfseries\fontsize{13.8}{16.8}\selectfont Drop 8$\rightarrow$1\,Mbps at 60\,s}\par\vspace{0.06cm}
+{\sffamily\fontsize{13.0}{15.7}\selectfont
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}
+\textbf{Algorithm} & \textbf{Avg Mbps} & \textbf{PSNR} & \textbf{Rebuf.} & \textbf{Stalls} & \textbf{QoE/seg}\\
+\hline
+\textcolor{swseriesblue}{\textbf{throughput}} & 2.69 & 42.55 & 8.46\% & 5 & −1.335\\
+\textcolor{swseriesorange}{\textbf{BBA-0}} & 3.10 & 42.50 & 0.00\% & 0 & 2.438\\
+\textcolor{swseriesgray}{\textbf{fixed 720p}} & 2.50 & 43.41 & 44.66\% & 17 & −30.092\\
+\end{tabular*}}\par
+\end{minipage}\hfill
+\begin{minipage}[t]{0.495\linewidth}
+{\sffamily\bfseries\fontsize{13.8}{16.8}\selectfont Fluctuating trace}\par\vspace{0.06cm}
+{\sffamily\fontsize{13.0}{15.7}\selectfont
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}
+\textbf{Algorithm} & \textbf{Avg Mbps} & \textbf{PSNR} & \textbf{Rebuf.} & \textbf{Stalls} & \textbf{QoE/seg}\\
+\hline
+\textcolor{swseriesblue}{\textbf{throughput}} & 2.57 & 43.56 & 0.00\% & 0 & 2.041\\
+\textcolor{swseriesorange}{\textbf{BBA-0}} & 3.61 & 45.56 & 0.00\% & 0 & 2.530\\
+\textcolor{swseriesgray}{\textbf{fixed 720p}} & 2.50 & 43.41 & 0.00\% & 0 & 1.795\\
+\end{tabular*}}\par
+\end{minipage}%
+\vspace{0.04cm}%
+}}\par
+
+\vspace{0.06cm}
+\notesbox{\textbf{Why the drop hurts throughput:} the harmonic mean remembers
+old 8\,Mbps samples for five downloads, so the client stalls through seq 17--21
+(16.6\,s); BBA spends a $\sim$25\,s buffer and settles at 240p. BBA's 0--20
+constant-link switches cost smoothness (2\,Mbps QoE 0.819 vs.\ 0.877), explaining
+its slightly lower QoE there.}
+\endgroup
+\end{swblock}
+
+\end{minipage}\hfill
+% ===========================================================================
+\begin{minipage}[t]{0.325\textwidth}
+\vspace{0pt}
+
+% ---------------------------------------------------------------------------
+% 06 Learned ABR (Q-learning)
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}06}\quad Learned ABR: Q-learning (E-01)}
+\begingroup\blocktext
+\leadin{A tabular Q-agent is trained offline in a validated simulator, then runs unchanged in the real client; unseen states fall back to BBA.}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\fontsize{13.6}{16.5}\selectfont]
+  \node[draw=swrule, line width=0.045cm, fill=swtint!60!white, rounded corners=0.10cm,
+        align=center, inner sep=0.07cm, text width=12.4cm, minimum height=3.15cm] (qstate) at (0,0)
+    {\textbf{State $s$}\\[-1pt]{\fontsize{12.2}{15}\selectfont previous level \textperiodcentered\ buffer}\\[-1pt]
+     {\fontsize{12.2}{15}\selectfont harmonic throughput \textperiodcentered\ trend}};
+  \node[draw=swrule, line width=0.045cm, fill=white, rounded corners=0.10cm,
+        align=center, inner sep=0.07cm, minimum width=8.4cm, minimum height=3.0cm] (qtable) at (13.5,0)
+    {\textbf{Q-table}\\[-1pt]{\fontsize{12.2}{15}\selectfont $3{,}234 \times 6$}\\[-1pt]
+     {\fontsize{12.2}{15}\selectfont argmax over tried actions}};
+  \node[draw=swrule, line width=0.045cm, fill=white, rounded corners=0.10cm,
+        align=center, inner sep=0.07cm, minimum width=6.6cm, minimum height=3.0cm] (qaction) at (26.0,0)
+    {\textbf{Action}\\[-1pt]{\fontsize{12.2}{15}\selectfont level $0\ldots5$}};
+  \draw[swline, line width=0.06cm, -{Latex[length=2.8mm,width=2.0mm]}] (qstate.east) -- (qtable.west);
+  \draw[swline, line width=0.06cm, -{Latex[length=2.8mm,width=2.0mm]}] (qtable.east) -- (qaction.west);
+  \draw[dashed, swamber!90, line width=0.06cm, -{Latex[length=2.8mm,width=2.0mm]}]
+    (qaction.south) .. controls (25.3,-3.15) and (1.5,-3.15) .. (qstate.south)
+    node[pos=0.5, below, text=swamber, font=\sffamily\fontsize{11.6}{13.8}\selectfont]
+    {QoE reward $r$ \textperiodcentered\ next state $s'$};
+\end{tikzpicture}
+\end{center}
+\vspace{-0.08cm}
+{\fontsize{15.4}{19}\selectfont\color{swink}
+\textbf{Training:} 1000 synthetic + 102 HSDPA train traces, 400k episodes,
+$\gamma=0.90$, best validation snapshot (seed 1). \textbf{Validation:} 60 real
+sessions replayed; 17/18, 13/15, 22/27 identical decisions; median
+$|\Delta$QoE/seg$| \le 0.0006$. Unseen states fall back to BBA (0\% of test decisions).\par}
+\vspace{0.16cm}
+
+\begin{center}
+\begin{minipage}[t]{0.515\linewidth}
+\begin{tcolorbox}[enhanced, colback=swtint!34!white, colframe=swrule, boxrule=0.6pt,
+  arc=1.0mm, left=2.0mm, right=2.0mm, top=1.6mm, bottom=1.6mm,
+  height=12.25cm, valign=center]
+\centering
+{\sffamily\bfseries\fontsize{15.0}{18.2}\selectfont Sessions that ever stall (\%)}\par
+\vspace{0.08cm}
+\begin{tikzpicture}[x=1.44cm,y=0.125cm,font=\sffamily\fontsize{12.8}{15.2}\selectfont]
+  \foreach \pv/\lab in {0/0,20/20,40/40,60/60}
+    {\draw[swrule!75, line width=0.025cm] (0,\pv) -- (10.5,\pv);
+     \node[left, text=swmuted] at (-0.20,\pv) {\lab};}
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (10.75,0);
+  \draw[swline, line width=0.045cm, -{Latex[length=2.8mm,width=2.0mm]}] (0,0) -- (0,68);
+  \node[rotate=90, anchor=south, text=swmuted] at (-1.65,30) {sessions ever stalling (\%)};
+  \fill[swseriesblue] (0.15,0) rectangle (2.15,52.8);
+  \fill[swseriesorange] (4.15,0) rectangle (6.15,61.3);
+  \fill[swseriesgreen] (8.15,0) rectangle (10.15,29.6);
+  \node[above, text=swink, font=\sffamily\bfseries\fontsize{13}{15}\selectfont] at (1.15,52.8) {52.8};
+  \node[above, text=swink, font=\sffamily\bfseries\fontsize{13}{15}\selectfont] at (5.15,61.3) {61.3};
+  \node[above, text=swink, font=\sffamily\bfseries\fontsize{13}{15}\selectfont] at (9.15,29.6) {29.6};
+  \node[below, text=swink, font=\sffamily\fontsize{12.2}{14.5}\selectfont] at (1.15,0) {throughput};
+  \node[below, text=swink, font=\sffamily\fontsize{12.2}{14.5}\selectfont] at (5.15,0) {BBA-0};
+  \node[below, text=swink, font=\sffamily\fontsize{12.2}{14.5}\selectfont] at (9.15,0) {Q-learning};
+  \node[text=swmuted, font=\sffamily\fontsize{11.2}{13.5}\selectfont] at (5.2,-8.5) {142 held-out HSDPA 3G traces};
+\end{tikzpicture}
+\end{tcolorbox}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.455\linewidth}
+\begin{tcolorbox}[enhanced, colback=swtint!34!white, colframe=swrule, boxrule=0.6pt,
+  arc=1.0mm, left=2.0mm, right=2.0mm, top=1.6mm, bottom=1.6mm,
+  height=12.25cm, valign=center]
+\centering
+{\sffamily\bfseries\fontsize{15.0}{18.2}\selectfont Held-out results}\par
+\vspace{0.14cm}
+{\sffamily\fontsize{13.2}{16.4}\selectfont
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}lccc@{}}
+ & \textcolor{swseriesblue}{\textbf{Thr.}} & \textcolor{swseriesorange}{\textbf{BBA}} & \textcolor{swseriesgreen}{\textbf{Q}}\\
+\hline
+HSDPA QoE/seg & −0.62 & −1.32 & \textbf{−0.51}\\
+HSDPA rebuf.\ & 1.77\% & 3.32\% & \textbf{1.44\%}\\
+Synthetic QoE & 0.97 & 1.07 & \textbf{1.25}\\
+Real-sys QoE & 0.57 & 0.30 & \textbf{0.83}\\
+Worst decile & −3.39 & −5.33 & \textbf{−2.80}\\
+\end{tabular}}\par
+\vspace{0.18cm}
+{\fontsize{12.8}{16.0}\selectfont
+\textbf{142 HSDPA} traces: Q-learning halves sessions that ever stall; 200 synthetic + 9 real-system scenarios confirm the mean-QoE gain.\par}
+\end{tcolorbox}
+\end{minipage}
+\end{center}
+
+\notesbox{\textbf{What was learned:} a shorter left tail, not a higher median.
+Q-learning avoids expensive stalls on hard traces while staying close on typical
+ones. On 142 held-out 3G traces it halves sessions that ever stall (29.6\% vs.\
+52.8\%/61.3\%); 2 of 4 paired comparisons have 95\% CI above zero, and worst-decile
+QoE beats both baselines.}
+\endgroup
+\end{swblock}
+
+\vspace{0.42cm}
+
+% ---------------------------------------------------------------------------
+% 07 Security and resilience (E-02 / E-03)
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}07}\quad Extensions: security \& resilience}
+\begingroup\blocktext
+\begin{center}
+\begin{minipage}[t]{0.475\linewidth}
+\raggedright
+{\sffamily\bfseries\fontsize{16.4}{19.8}\selectfont\color{swteal} E-02 \textperiodcentered\ End-to-end AES-256-GCM}\par
+{\color{swrule}\rule{\linewidth}{0.5pt}}\par
+\vspace{0.26cm}
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={align=center},font=\sffamily\fontsize{12.4}{15.0}\selectfont]
+  \node[fill=swnavy, text=white, minimum width=5.2cm, minimum height=1.95cm, inner sep=0.02cm]
+    at (2.6,0) {\textbf{header}\\16 B};
+  \node[fill=swteal!80!white, text=white, minimum width=8.2cm, minimum height=1.95cm, inner sep=0.02cm]
+    at (9.3,0) {\textbf{AES-GCM ciphertext}};
+  \node[fill=swamber, text=white, minimum width=3.6cm, minimum height=1.95cm, inner sep=0.02cm]
+    at (15.2,0) {\textbf{tag}\\16 B};
+  \node[anchor=north, align=center, text=swmuted, font=\sffamily\fontsize{11.6}{14.2}\selectfont]
+    at (8.5,-1.24)
+    {type bit 7 \textperiodcentered\ 96-bit nonce = direction + counter\\
+     header fields = AAD \textperiodcentered\ CRC-32 over ciphertext};
+\end{tikzpicture}\par
+\vspace{0.30cm}
+{\fontsize{15.8}{19.6}\selectfont
+X25519 ephemeral in \texttt{HELLO}/\texttt{WELCOME} $\rightarrow$ HKDF-SHA256
+per-direction keys; optional PSK + key confirmation. Every later message is
+AES-256-GCM. Modes off / optional / required; tests reject tampering, replay
+and reflection.\par}
+\vspace{0.30cm}
+\colorbox{swtint!50!white}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+{\fontsize{14.2}{17.8}\selectfont
+\textbf{18/18} encrypted sessions made identical ABR decisions; max
+$|\Delta$QoE/seg$|$ 0.005; largest 5\,MB segment encrypts in 1.5\,ms; +16\,B
+per message.\par}}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.475\linewidth}
+\raggedright
+{\sffamily\bfseries\fontsize{16.4}{19.8}\selectfont\color{swteal} E-03 \textperiodcentered\ Sliding-window chunks}\par
+{\color{swrule}\rule{\linewidth}{0.5pt}}\par
+\vspace{0.26cm}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\fontsize{11.4}{13.8}\selectfont]
+  % 2 delivered outside window + 16 window slots
+  \foreach \i in {0,1}
+    {\fill[swseriesgreen!22!white, draw=white, line width=0.04cm]
+       ({\i*0.87},0) rectangle ++(0.82,1.08);}
+  \foreach \i in {0,...,15}
+    {\fill[swrule!42!white, draw=white, line width=0.04cm]
+       ({1.95+\i*0.87},0) rectangle ++(0.82,1.08);}
+  \fill[swamber!42!white, draw=white, line width=0.04cm]
+    (1.95,0) rectangle ++(0.82,1.08);
+  \foreach \i in {1,2,3}
+    {\fill[swseriesorange!40!white, draw=white, line width=0.04cm]
+       ({1.95+\i*0.87},0) rectangle ++(0.82,1.08);}
+  \foreach \i in {4,...,7}
+    {\fill[swseriesblue!28!white, draw=white, line width=0.04cm]
+       ({1.95+\i*0.87},0) rectangle ++(0.82,1.08);}
+  \node[anchor=west, text=swmuted, font=\sffamily\fontsize{11.8}{14.2}\selectfont] at (1.95,1.50)
+    {window $[base, base+W)$: $W=16$ chunks $\times$ 64\,KiB};
+  \draw[swamber, line width=0.045cm, -{Latex[length=2.0mm,width=1.5mm]}] (2.36,-0.12) -- (2.36,-0.50);
+  \node[anchor=north, text=swamber, font=\sffamily\fontsize{11.4}{13.7}\selectfont] at (2.36,-0.52) {base};
+  % legend
+  \fill[swseriesgreen!22!white, draw=swrule, line width=0.025cm] (0,-1.44) rectangle ++(0.22,0.22);
+  \node[anchor=west] at (0.28,-1.33) {delivered};
+  \fill[swamber!42!white, draw=swrule, line width=0.025cm] (2.75,-1.44) rectangle ++(0.22,0.22);
+  \node[anchor=west] at (3.03,-1.33) {base};
+  \fill[swseriesorange!40!white, draw=swrule, line width=0.025cm] (5.05,-1.44) rectangle ++(0.22,0.22);
+  \node[anchor=west] at (5.33,-1.33) {held};
+  \fill[swseriesblue!28!white, draw=swrule, line width=0.025cm] (7.45,-1.44) rectangle ++(0.22,0.22);
+  \node[anchor=west] at (7.73,-1.33) {in flight};
+  \fill[swrule!42!white, draw=swrule, line width=0.025cm] (10.45,-1.44) rectangle ++(0.22,0.22);
+  \node[anchor=west] at (10.73,-1.33) {free};
+\end{tikzpicture}\par
+\vspace{0.30cm}
+{\fontsize{15.8}{19.6}\selectfont
+\texttt{GET\_CHUNK}/\texttt{CHUNK}; pipelined; selective repeat retransmits only
+chunks lost with a failed connection; background reconnect; bounded memory
+$W\times$chunk $=1$\,MiB. Out-of-order chunks are held in a bounded reassembly
+buffer and released in order.\par}
+\vspace{0.30cm}
+\colorbox{swtint!50!white}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+{\fontsize{14.2}{17.8}\selectfont
+At 20\,Mbps / 100\,ms RTT, $W=8$ lifts goodput from 4.2 to 17.1\,Mbps (model
+within 0.9). A 10-min stream reset every 10\,s: window plays \textbf{120/120}
+segments, 0 stalls through 57--114 reconnects; segment transport fails at first
+reset (5/120).\par}}}
+\end{minipage}
+\end{center}
+\vspace{0.06cm}
+\figcaption{Both extensions leave the streaming loop unchanged: the same 5\,s
+segments, playback clock, ABR state and logs. Encryption adds a 16-byte tag;
+window retries chunks instead of whole segments.}
+\endgroup
+\end{swblock}
+
+\vspace{0.42cm}
+
+% ---------------------------------------------------------------------------
+% 08 Conclusions
+% ---------------------------------------------------------------------------
+\begin{swblock}{\sffamily\bfseries\fontsize{24}{28}\selectfont {\color{swteal}08}\quad Conclusions \& limits}
+\begingroup\blocktext
+\leadin{One shared core makes every system comparable.}
+
+{\fontsize{20.6}{26.4}\selectfont
+Both adaptive rules avoid stalls across 1--8\,Mbps while fixed 720p freezes up
+to 62\% of viewing time at 1\,Mbps and leaves 5--6\,dB unused at 8\,Mbps. BBA
+absorbs a sudden drop with stored buffer; Q-learning halves stalling sessions on
+held-out 3G traces via a shorter left tail. In the real system, Q-learning has
+the best mean QoE across nine scenarios (0.833 vs.\ 0.570 and 0.300 per
+segment). Encryption and chunked window transport add security and fault
+tolerance without changing the streaming loop.\par}
+
+\vspace{0.30cm}
+\begin{center}
+\colorbox{swtint!55!white}{%
+  \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \centering\fontsize{20.0}{24.2}\selectfont
+    $\mathrm{QoE}=\sum q(R_k)-8\,T_{\mathrm{stall}}-8\,T_{\mathrm{startup}}
+    -\sum|q(R_k)-q(R_{k-1})|$\\[0.04cm]
+    {\fontsize{13.0}{16}\selectfont\color{swmuted}
+     $q(R)$ in Mbit/s; 1\,s of stall costs as much as 1\,s at top quality.}}}
+\end{center}
+
+\vspace{0.22cm}
+{\fontsize{16.3}{20.4}\selectfont
+\textbf{\textcolor{swamber}{Limits.}} Bandwidth and RTT are emulated at the
+sender (no real loss); the Q-table belongs to one bitrate ladder; sliding window
+sits above TCP and pays one RTT per segment boundary; without a PSK, encryption
+is unauthenticated.}\par
+\endgroup
+\end{swblock}
+
+\end{minipage}
+
+% ===========================================================================
+% FOOTER (overlay at page bottom)
+% ===========================================================================
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[swtint!48!white] ([xshift=14mm,yshift=8.5mm]current page.south west)
+    rectangle ([xshift=-14mm,yshift=26mm]current page.south east);
+  \draw[swrule, line width=0.035cm]
+    ([xshift=14mm,yshift=26mm]current page.south west) --
+    ([xshift=-14mm,yshift=26mm]current page.south east);
+  \node[anchor=north west, text width=112.5cm, align=left,
+        font=\sffamily\fontsize{11.2}{14.2}\selectfont, text=swmuted, inner sep=0pt]
+    at ([xshift=17mm,yshift=23.2mm]current page.south west)
+    {\textbf{Methods:} FESTIVE \textperiodcentered\ BBA-0 (Huang et al., SIGCOMM 2014)
+     \textperiodcentered\ MPC (Yin et al., SIGCOMM 2015) \textperiodcentered\
+     Pensieve (Mao et al., SIGCOMM 2017) \textperiodcentered\ Norway HSDPA traces
+     (Riiser et al., MMSys 2013).\\
+     \textbf{Implementation:} Python 3.12 \textperiodcentered\ FFmpeg \textperiodcentered\
+     asyncio \textperiodcentered\ SQLite \textperiodcentered\ cryptography \textperiodcentered\
+     NumPy \textperiodcentered\ matplotlib \textperiodcentered\ Wireshark Lua \textperiodcentered\
+     \texttt{pytest} (63 tests + CI).};
+\end{tikzpicture}
+
+\end{document}
