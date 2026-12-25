@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StreamWise poster</title>
+<!--
+  A0 landscape poster. Build with ./render.sh (headless Chromium -> PDF + PNG).
+  All lengths are millimetres on the printed sheet, in the CSS and in every SVG viewBox.
+  Chart data is inlined below; its source in results/ is named next to each array.
+-->
+<style>
+@font-face{font-family:Plex;font-weight:400;src:url(assets/fonts/IBMPlexSans-Regular.woff2)}
+@font-face{font-family:Plex;font-weight:500;src:url(assets/fonts/IBMPlexSans-Medium.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(assets/fonts/IBMPlexSans-SemiBold.woff2)}
+@font-face{font-family:Plex;font-weight:700;src:url(assets/fonts/IBMPlexSans-Bold.woff2)}
+@font-face{font-family:PlexC;font-weight:500;src:url(assets/fonts/IBMPlexSansCondensed-Medium.woff2)}
+@font-face{font-family:PlexC;font-weight:600;src:url(assets/fonts/IBMPlexSansCondensed-SemiBold.woff2)}
+@font-face{font-family:PlexM;font-weight:500;src:url(assets/fonts/IBMPlexMono-Medium.woff2)}
+:root{
+  --ink:#17202b; --soft:#526070; --line:#c9d1da; --panel:#f1f4f8;
+  --thr:#2563d9; --bba:#12a594; --ql:#f2a600; --fix:#8a94a1; --stall:#e0353b;
+}
+@page{size:1189mm 841mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1189mm;height:841mm;background:#fff;color:var(--ink);
+  font-family:Plex,sans-serif;font-size:8.8mm;line-height:1.36;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{position:relative;overflow:hidden}
+svg{display:block;width:100%;overflow:visible;font-family:Plex,sans-serif}
+b{font-weight:600}
+code{font-family:PlexM,monospace;font-weight:500;font-size:.88em}
+h1{font-size:64mm;line-height:.95;font-weight:700;letter-spacing:-2.4mm}
+h2{font-size:14.4mm;line-height:1.14;font-weight:600;letter-spacing:-.2mm;margin-bottom:4mm;text-wrap:balance}
+p{text-wrap:pretty}
+.soft{color:var(--soft)}
+header{position:absolute;left:30mm;right:30mm;top:28mm;height:158mm;display:grid;
+  grid-template-columns:445mm 1fr;column-gap:24mm}
+.sub{font-size:18mm;line-height:1.16;font-weight:500;margin-top:7mm;letter-spacing:-.3mm;text-wrap:balance}
+.team{position:absolute;left:0;bottom:0;color:var(--soft);font-size:8.8mm}
+.strip{display:grid;grid-template-columns:repeat(6,1fr)}
+.strip img{display:block;width:100%;height:122mm;object-fit:cover}
+.strip div+div img{border-left:.8mm solid #fff}
+.strip span{display:block;margin-top:3mm;line-height:1.22;font-size:8mm;color:var(--soft)}
+.strip b{color:var(--ink);font-size:10mm}
+main{position:absolute;left:30mm;right:30mm;top:206mm;bottom:26mm;display:grid;
+  grid-template-columns:298mm 1fr 298mm;column-gap:26mm}
+.col{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.hero{background:var(--panel);margin:-10mm -12mm 0;padding:10mm 12mm 9mm}
+.hero h2{font-size:19mm;margin-bottom:3mm;letter-spacing:-.4mm}
+.two{display:grid;grid-template-columns:1fr 1fr;column-gap:22mm}
+h3{font-size:10.4mm;font-weight:600;line-height:1.2;margin-bottom:2.5mm}
+.small{font-size:8.3mm;line-height:1.36}
+svg + p, .small + svg, p + svg{margin-top:3mm}
+.hook{font-size:10.6mm;margin-top:6mm}
+table{width:100%;border-collapse:collapse;font-size:7.6mm;line-height:1;font-variant-numeric:tabular-nums}
+th{font-weight:600;text-align:left;padding:0 0 2.6mm}
+td{padding:1.75mm 0;border-top:.35mm solid var(--line);white-space:nowrap}
+td.best{font-weight:700}
+tr:last-child td{border-top:.8mm solid var(--ink)}
+td i{display:inline-block;width:2mm;height:2mm;border-radius:50%;background:var(--stall);margin-left:.7mm;vertical-align:.7mm}
+td i:first-of-type{margin-left:2mm}
+.key{display:inline-block;width:5mm;height:5mm;margin-right:2mm;vertical-align:-.3mm}
+</style>
+</head>
+<body>
+<header>
+  <div style="position:relative">
+    <h1>StreamWise</h1>
+    <p class="sub">AI-driven adaptive video streaming over a custom TCP protocol</p>
+    <p class="hook">When the network slows down, the picture should get softer, not freeze.</p>
+    <p class="team"><b style="color:var(--ink)">Boning Huangfu, Yilai Chen</b> &nbsp;·&nbsp; CS3953 Computer Networks, Topic 8</p>
+  </div>
+  <div class="strip" id="strip"></div>
+</header>
+
+<main>
+  <div class="col">
+    <section>
+      <h2>System architecture</h2>
+      <svg id="arch" viewBox="0 0 298 288" style="margin-top:5mm"></svg>
+      <p class="small" style="margin-top:4mm"><b>Validation.</b> Measured speed stays within 1% of the
+      configured link. Our Wireshark plug-in decoded all 41 messages of a live capture. The simulator
+      matched 52 of 60 real sessions in bitrate and number of switches.</p>
+    </section>
+    <section>
+      <h2>Protocol: message format and exchange</h2>
+      <svg id="proto" viewBox="0 0 298 178"></svg>
+      <p class="small"><b>Encryption overhead.</b> Encrypting a 5&nbsp;MB segment takes 1.5&nbsp;ms,
+      and all 18 encrypted sessions made the same quality choices as the plain ones. Altered, replayed
+      or wrongly keyed messages are rejected.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="hero">
+      <h2>Playback when bandwidth drops to 1&nbsp;Mbps</h2>
+      <p class="soft">The same 180&nbsp;s video, streamed four times through the real system.<br>
+      Taller bars mean a sharper picture; <b style="color:var(--stall)">red means it froze</b>.</p>
+      <svg id="drop" viewBox="0 0 481 221"></svg>
+    </section>
+    <section class="two">
+      <div>
+        <h3>Throughput rule: average of recent speeds</h3>
+        <svg id="ruleT" viewBox="0 0 229 80"></svg>
+        <p class="small">It averages the last five download speeds (harmonic mean × 0.9). Four are from
+        before the drop, so it still asks for more than the link can carry.</p>
+      </div>
+      <div>
+        <h3>BBA-0: quality follows the buffer</h3>
+        <svg id="ruleB" viewBox="0 0 229 80"></svg>
+        <p class="small">Below 10&nbsp;s it picks 240p; above 24&nbsp;s, the top quality. We tuned the 10&nbsp;s threshold: on a steady
+        1&nbsp;Mbps link, 5&nbsp;s gave 12 freezes and 10&nbsp;s gave none.</p>
+      </div>
+    </section>
+    <section class="two">
+      <div>
+        <h3>Picture quality on a steady link (PSNR)</h3>
+        <svg id="steady" viewBox="0 0 229 150"></svg>
+      </div>
+      <div>
+        <h3>Overall score in the real system (QoE)</h3>
+        <svg id="qoe" viewBox="0 0 229 15" style="margin-bottom:4mm"></svg>
+        <table id="scores"></table>
+        <p style="font-size:6.8mm;margin-top:2mm" class="soft">Per 5 s segment, in Mbps and seconds. Bold: best. <span style="color:var(--stall)">●</span> one freeze.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section>
+      <h2>Q-learning on real 3G networks</h2>
+      <p class="small">Researchers in Norway logged real 3G download speeds on
+      buses, trams, trains, ferries, metros and cars:</p>
+      <svg id="trace" viewBox="0 0 298 36"></svg>
+      <p class="small">We replayed 142 such trips, unseen in training, in a simulator. One dot is one trip;
+      <b style="color:var(--stall)">red means the video froze</b>.</p>
+      <svg id="waffle" style="margin-top:3mm" viewBox="0 0 298 59"></svg>
+      <svg id="ql" viewBox="0 0 298 39"></svg>
+      <p class="small">Trained on 1,102 other traces, real and synthetic.</p>
+      <svg id="forest" viewBox="0 0 298 73" style="margin-top:5mm"></svg>
+    </section>
+    <section>
+      <h2>Sliding window with resets every 10&nbsp;s</h2>
+      <svg id="window" viewBox="0 0 298 106"></svg>
+      <p class="small">Only chunks still in flight are requested again after a reset.</p>
+      <svg id="goodput" viewBox="0 0 298 84" style="margin-top:4mm"></svg>
+    </section>
+    <section class="small">
+      <h3>Limits</h3>
+      <p>Bandwidth and delay are emulated. Q-learning prevents bad sessions but barely changes typical ones. Without a pre-shared key, encryption authenticates neither side.</p>
+      <p class="soft" style="margin-top:2.5mm;font-size:6.6mm;line-height:1.35">BBA-0: Huang et al., SIGCOMM 2014.
+      3G traces: Riiser et al., MMSys 2013. Video: Big Buck Bunny © Blender Foundation, CC BY 3.0.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+const C={ink:'#17202b',soft:'#526070',line:'#c9d1da',thr:'#2563d9',bba:'#12a594',ql:'#f2a600',fix:'#8a94a1',stall:'#e0353b'};
+const $=id=>document.getElementById(id);
+const R=(x,y,w,h,f,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${o}/>`;
+const T=(x,y,s,t,o='')=>`<text x="${x}" y="${y}" font-size="${s}" fill="${C.ink}" ${o}>${t}</text>`;
+const L=(x1,y1,x2,y2,c=C.line,w=.5,o='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${o}/>`;
+const P=(pts,c,w,o='')=>`<polyline points="${pts.map(p=>p.join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${o}/>`;
+const mid='text-anchor="middle"', end='text-anchor="end"', bold='font-weight="600"';
+// arrow with a solid head; works in any of the four directions
+const A=(x1,y1,x2,y2,c=C.ink,w=1)=>{const a=Math.atan2(y2-y1,x2-x1),h=w>2?8:4.2,bx=x2-h*Math.cos(a),by=y2-h*Math.sin(a),
+  n=w>2?4:1.9,sx=-Math.sin(a)*n,sy=Math.cos(a)*n;
+  return L(x1,y1,bx,by,c,w)+`<polygon points="${x2},${y2} ${bx+sx},${by+sy} ${bx-sx},${by-sy}" fill="${c}"/>`};
+
+// ---- quality ladder (docs/test-report.md) ----------------------------------
+$('strip').innerHTML=[['0-240p-400k','240p','0.60','35.1'],['1-360p-800k','360p','0.99','37.7'],
+ ['2-480p-1200k','480p','1.38','39.7'],['3-720p-2500k','720p','2.65','43.4'],
+ ['4-1080p-5000k','1080p','5.04','49.2'],['5-1080p-8000k','1080p','7.97','51.6']]
+ .map(([f,q,m,d])=>`<div><img src="assets/frames/${f}.jpg"><span><b>${q}</b><br>${m} Mbps<br>PSNR ${d} dB</span></div>`).join('');
+
+// ---- playback sessions, scenario "drop" (results/default/client.db) ---------
+const lv={ // quality level of each 5 s segment
+ bba:[0,0,0,3,3,4,4,5,5,5,5,5,5,5,5,5,5,3,0,0,0,1,1,0,1,2,0,2,0,1,2,0,1,1,1,1],
+ thr:[0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+ ql:[0,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], // results/qlearning/client.db
+ fix:Array(36).fill(3)};
+const st={ // [segment waited for, stall start, stall end], seconds since session start
+ bba:[],
+ ql:[[17,85.32,85.82]],
+ thr:[[17,85.31,85.82],[18,90.82,101.61],[19,106.61,108.75],[20,113.75,116.31],[21,121.31,121.94]],
+ fix:[[19,96.39,104.56],[20,109.56,119.72],[21,124.72,135.46],[22,140.46,150.99],[23,155.99,165.99],[24,170.99,177.21],[25,182.21,192.04],[26,197.04,201.75],[27,206.75,216.65],[28,221.65,230.87],[29,235.87,241.29],[30,246.29,256.88],[31,261.88,271.69],[32,276.69,285.6],[33,290.6,298.66],[34,303.66,311.31],[35,316.31,321.66]]};
+const t0={bba:.31,ql:.32,thr:.31,fix:1.39}; // startup delay
+{
+ const X=t=>t*481/330; let s='';
+ // link bandwidth
+ s+=`<path d="M0 34V8H${X(60)}V30.75H481V34Z" fill="#dbe2ea"/>`+P([[0,8],[X(60),8],[X(60),30.75],[481,30.75]],C.ink,.9);
+ s+=T(3,18.5,7.6,'Link: 8 Mbps',bold)+T(X(60)+4,25.5,7.6,'1 Mbps from here on',bold);
+ s+=L(X(60),34,X(60),194,C.ink,.5,'stroke-dasharray="2 2"');
+ const lane=(k,y,name,res)=>{const H=27,base=y+11+H; let o='',t=t0[k];
+  lv[k].forEach((q,i)=>{const z=st[k].find(a=>a[0]==i);
+   if(z){o+=R(X(z[1]),base-H,Math.max(X(z[2]-z[1]),.7),H,C.stall);t=z[2]}
+   const h=H*(q+1)/6; o+=R(X(t)+.25,base-h,X(5)-.5,h,C[k]); t+=5});
+  o+=L(0,base,481,base,C.line,.4);
+  return {o,end:X(t),base,H,name,res}};
+ const put=(k,y,name,how,note)=>{const l=lane(k,y),sub=`<tspan font-weight="400" font-size="8.4" dx="2.5">${how}</tspan>`; s+=l.o;
+  if(k!='fix') s+=T(l.end+7,l.base-14,10,name+sub,bold)+T(l.end+7,l.base-3,8.4,note);
+  else s+=T(X(60)+4,y+6.5,10,name+sub,bold)};
+ put('bba',31,'BBA-0','watches the buffer','never freezes');
+ put('ql',71,'Q-learning','trained in a simulator','freezes once, for 0.5 s');
+ put('thr',111,'Throughput rule','watches download speed','freezes 5 times, 16.6 s in total');
+ put('fix',156,'Fixed 720p','never adapts: 17 freezes, 327 s to show 180 s of video');
+ for(let t=0;t<=300;t+=60) s+=T(X(t),206,7.4,t?t:'0',t?mid:'')+L(X(t),194,X(t),197,C.soft,.5);
+ s+=T(240,217,7.4,'time since the session started (s)',mid);
+ $('drop').innerHTML=s;
+}
+
+// ---- how each rule decides ---------------------------------------------------
+{ // throughput samples before segment 18 (results/default/client.db): harmonic mean 3.37, x0.9 = 3.03
+ const v=[8.09,8.08,8.07,8.06,1.01],B=66,h=q=>q*6.4; let s=L(0,B,229,B,C.soft,.5);
+ v.forEach((q,i)=>s+=R(4+i*23,B-h(q),17,h(q),C.thr,`opacity="${i<4?.45:1}"`)+T(12.5+i*23,B-h(q)-2.6,7,q.toFixed(1),mid));
+ s+=T(58,77.5,7,'last five downloads (Mbps)',mid);
+ s+=L(0,B-h(3.03),165,B-h(3.03),C.ink,.8,'stroke-dasharray="2.5 1.8"');
+ s+=T(168,B-h(3.03)-6,7.6,'estimate 3.0',bold)+T(168,B-h(3.03)+3.4,7.6,'picks 720p');
+ s+=L(116,B-h(1),165,B-h(1),C.ink,.8)+T(168,B-h(1)+3.4,7.6,'link is 1.0',bold);
+ $('ruleT').innerHTML=s;
+}
+{ // reservoir 10 s, cushion 14 s
+ const X=b=>22+b*6.7,lo=60,hi=16; let s=R(X(0),8,X(10)-X(0),58,'#e9eef3')+L(X(0),66,X(30),66,C.soft,.5);
+ s+=P([[X(0),lo],[X(10),lo],[X(24),hi],[X(30),hi]],C.bba,2.4);
+ s+=T(X(0)-2,lo+2.5,7,'240p',end)+T(X(0)-2,hi+2.5,7,'1080p',end);
+ s+=T(X(5),18,7,'nearly empty:',mid)+T(X(5),26.5,7,'lowest quality',mid)+T(X(14.6),18,7,'more buffer,',mid)+T(X(14.6),26.5,7,'more quality',mid);
+ [0,10,24,30].forEach(b=>s+=T(X(b),74.5,7,b,mid)); s+=T(X(17),74.5,7,'buffer (s)',mid);
+ $('ruleB').innerHTML=s;
+}
+
+// ---- constant links: PSNR and rebuffering (docs/test-report.md) ---------------
+{
+ const X=i=>32+i*40,Y=d=>128-(d-34)*6.9; let s='';
+ [35,40,45,50].forEach(d=>s+=L(22,Y(d),160,Y(d),'#e3e8ed',.5)+T(18,Y(d)+2.5,7,d,end)); s+=T(18,Y(50)-7,7,'dB',end);
+ ['1','2','4','8'].forEach((q,i)=>s+=T(X(i),137,7.4,q,mid)); s+=T(X(1.5),147,7.4,'link speed (Mbps)',mid);
+ const ser=(k,v)=>P(v.map((d,i)=>[X(i),Y(d)]),C[k],1.8)+v.map((d,i)=>`<circle cx="${X(i)}" cy="${Y(d)}" r="2.5" fill="${C[k]}" stroke="#fff" stroke-width=".7"/>`).join('');
+ s+=ser('fix',[43.41,43.41,43.41,43.41])+ser('thr',[35.06,39.66,43.25,48.93])+ser('bba',[37.24,40.83,45.38,49.94]);
+ ['62%','24%'].forEach((t,i)=>s+=`<circle cx="${X(i)}" cy="${Y(43.41)}" r="3.6" fill="${C.stall}" stroke="#fff" stroke-width=".7"/>`
+  +T(X(i),Y(43.41)-15.5,8.4,t,mid+' '+bold)+T(X(i),Y(43.41)-6.5,7.4,'frozen',mid));
+ s+=T(162,Y(49.94)-1,7.8,'BBA-0, 49.9',bold)+T(162,Y(48.93)+4,7.8,'Throughput, 48.9',bold)+T(162,Y(43.41)+2.8,7.8,'Fixed 720p, 43.4',bold);
+ $('steady').innerHTML=s;
+}
+
+// ---- QoE in the real system (results/qlearning/summary.csv): [QoE/segment, freezes] -----
+{
+ const chip=(x,w,t,f)=>R(x,1,w,13,f,'rx="1.5"')+`<text x="${x+w/2}" y="10.2" font-size="7.4" fill="#fff" text-anchor="middle">${t}</text>`;
+ $('qoe').innerHTML=T(0,10.2,7.8,'QoE =',bold)+chip(28,34,'bitrate',C.ink)+T(65,10.2,8,'−')+chip(72,76,'8 × seconds waiting',C.stall)+T(151,10.2,8,'−')+chip(158,71,'jumps in bitrate','#526070');
+ const rows=[["Steady 1 Mbps", [-0.16, 0], [-0.11, 0], [-0.16, 0]], ["Steady 2 Mbps", [0.88, 0], [0.82, 0], [0.79, 0]], ["Steady 4 Mbps", [2.24, 0], [2.58, 0], [2.68, 0]], ["Steady 8 Mbps", [4.68, 0], [6.6, 0], [4.61, 0]], ["Drop, 8 to 1 Mbps", [-1.33, 5], [2.44, 0], [2.06, 1]], ["Random changes", [2.04, 0], [2.53, 0], [2.15, 0]], ["Real 3G, tram", [-0.7, 0], [-6.21, 10], [-1.47, 1]], ["Real 3G, metro", [-0.37, 0], [-0.34, 0], [-0.36, 0]], ["Real 3G, bus", [-2.16, 4], [-5.61, 6], [-2.79, 4]]];
+ const f=v=>(v<0?'−':'')+Math.abs(v).toFixed(2);
+ $('scores').innerHTML='<tr><th>Network</th>'+[['thr','Throughput'],['bba','BBA-0'],['ql','Q-learning']].map(([k,n])=>`<th><span class="key" style="background:${C[k]}"></span>${n}</th>`).join('')+'</tr>'
+  +rows.map(([n,...c])=>{const m=Math.max(...c.map(a=>a[0]));return `<tr><td>${n}</td>`+c.map(([v,z])=>`<td class="${v==m?'best':''}">${f(v)}${'<i></i>'.repeat(z)}</td>`).join('')+'</tr>'}).join('')
+  +'<tr><td><b>Mean of all nine</b></td><td>0.57</td><td>0.30</td><td class="best">0.83</td></tr>';
+}
+
+// ---- held-out 3G traces that stall (results/sim-eval-final/sessions.csv) -------
+{
+ let s='';
+ [['bba','BBA-0',87],['thr','Throughput',75],['ql','Q-learning',42]].forEach(([k,n,bad],g)=>{const y=g*20.5;
+  s+=T(0,y+11.5,8.2,n,bold)+T(85,y+13,15,Math.round(bad/1.42)+'%','font-weight="700" text-anchor="end"');
+  for(let i=0;i<142;i++){const c=Math.floor(i/3),r=i%3;
+   s+=`<circle cx="${92+c*4.32}" cy="${y+3.4+r*4.7}" r="1.85" fill="${i<bad?C.stall:C[k]}" ${i<bad?'':'opacity=".4"'}/>`}});
+ $('waffle').innerHTML=s;
+}
+{
+ const box=(x,w,a,b,f='#f1f4f8')=>R(x,5,w,33,f,'rx="1.5"')+T(x+w/2,18.5,8.6,a,mid+' '+bold)+T(x+w/2,29.5,7,b,mid);
+ $('ql').innerHTML=box(0,122,'What it sees','last quality, buffer, speed, trend')+A(125,21.5,137,21.5)
+  +box(140,84,'What it learned','table: 3,234 states × 6','#fdf0cf')+A(227,21.5,239,21.5)+box(242,56,'What it does','next quality');
+}
+// ---- one real 3G recording, first 180 s (results/qlearning/traces/hsdpa_tram_3.txt) -----
+{
+ const d=[[0.0,0.43],[2.0,0.56],[5.1,0.55],[6.6,0.96],[8.8,0.9],[11.8,0.37],[14.2,0.53],[16.2,0.8],[18.2,0.79],[21.2,0.53],[23.1,0.67],[25.2,0.77],[27.6,0.63],[29.2,1.01],[30.2,1.34],[31.3,1.56],[32.5,1.15],[33.9,1.11],[34.9,1.13],[36.5,1.07],[37.4,1.12],[40.5,0.4],[43.5,0.51],[46.1,0.62],[49.0,0.51],[52.9,0.38],[55.7,0.32],[60.5,0.35],[65.8,0.31],[68.8,0.46],[70.1,1.01],[71.7,1.01],[73.2,0.97],[75.1,0.93],[76.3,1.21],[77.9,0.94],[79.6,0.9],[80.9,1.11],[82.5,1.01],[83.7,1.13],[85.5,0.99],[87.0,0.99],[88.6,0.96],[90.2,0.93],[92.0,0.78],[95.2,0.5],[98.2,0.46],[102.7,0.3],[107.9,0.29],[113.9,0.26],[118.5,0.29],[122.8,0.33],[125.6,0.51],[127.9,0.59],[130.9,0.55],[133.1,0.66],[136.2,0.37],[137.5,0.39],[141.1,0.53],[143.4,0.62],[145.8,0.64],[146.7,0.67],[147.5,0.48],[150.1,0.26],[157.5,0.54],[159.5,0.91],[160.5,1.15],[162.0,1.2],[164.0,0.7],[166.3,0.81],[167.7,0.88],[168.7,1.3],[170.3,1.04],[172.9,0.62],[176.6,0.42],[178.6,0.64]],X=t=>30+t*268/180,Y=v=>27-v*11.5; let s='';
+ [0,1,2].forEach(v=>s+=L(30,Y(v),298,Y(v),'#e3e8ed',.5)+T(26,Y(v)+2.5,7,v,end)); s+=T(0,Y(1)+2.5,7,'Mbps');
+ const pts=[]; d.forEach(([t,v],i)=>{if(i)pts.push([X(t),Y(d[i-1][1])]);pts.push([X(t),Y(v)])}); pts.push([298,Y(d[d.length-1][1])]);
+ s+=P(pts,C.ink,1.1)+T(30,35.5,7,'0 s')+T(164,35.5,7,'one tram trip',mid+' '+bold)+T(298,35.5,7,'180 s',end);
+ $('trace').innerHTML=s;
+}
+// ---- paired QoE gain with 95% CI (docs/intelligent-abr.md, section 5.3) ----------
+{
+ const X=v=>140+v*138; let s=T(0,7,8.4,'QoE gained by Q-learning, per segment',bold)+T(298,7,7,'mean, 95% CI',end);
+ [0,.5,1].forEach(v=>s+=L(X(v),13,X(v),62,v?'#e3e8ed':C.ink,v?.5:.8)+T(X(v),70.5,7,v?'+'+v:'0',mid));
+ [['Real 3G, vs BBA-0','bba',.807,.564,1.049],['Real 3G, vs throughput','thr',.106,-.011,.223],['Synthetic, vs BBA-0','bba',.181,-.024,.386],['Synthetic, vs throughput','thr',.275,.062,.487]]
+ .forEach(([n,k,m,a,b],i)=>{const y=19+i*12.4; s+=T(0,y+2.6,7.4,n)+L(X(a),y,X(b),y,C[k],1.5)+`<circle cx="${X(m)}" cy="${y}" r="2.7" fill="${a>0?C[k]:'#fff'}" stroke="${C[k]}" stroke-width="1.2"/>`});
+ s+=T(298,44,7,'hollow: not',end)+T(298,52,7,'significant',end);
+ $('forest').innerHTML=s;
+}
+
+// ---- resets every 10 s, 10-minute stream (results/window-faults/client.db) ------
+{
+ const X=t=>t*298/600; let s=T(0,8,8.4,'Whole segments','font-weight="600"')+T(X(5)+9,23,8.4,'session ends at the first reset, 5 of 120 segments played');
+ s+=R(0,12,X(25),16,C.fix)+L(X(25),10,X(25),30,C.stall,1.6);
+ s=s.replace(`x="${X(5)+9}"`,`x="${X(25)+5}"`);
+ s+=T(0,44,8.4,'64 KiB chunks <tspan font-weight="400">all 120 segments played, 57 resets, 0 freezes</tspan>','font-weight="600"');
+ s+=R(0,48,298,16,C.ink); for(let i=1;i<=57;i++) s+=L(i*298/58,48,i*298/58,64,'#fff',.7);
+ // window sketch
+ const col=[...Array(4).fill('#c9d1da'),...Array(2).fill('#8a94a1'),...Array(6).fill(C.ink),...Array(4).fill('#eef1f5')];
+ col.forEach((c,i)=>s+=R(i*18.7,84,17.2,11,c));
+ s+=P([[4*18.7-.8,82],[4*18.7-.8,80],[12*18.7-.7,80],[12*18.7-.7,82]],C.ink,.8)+T(8*18.7,77.5,7,'window',mid+' '+bold);
+ s+=T(0,105,7,'done')+T(4*18.7,105,7,'came early')+T(8.2*18.7,105,7,'in flight')+T(12*18.7,105,7,'not asked yet');
+ $('window').innerHTML=s;
+}
+
+// ---- goodput vs window size, 20 Mbps link (docs/sliding-window.md, section 4) ----------
+{
+ const X=i=>62+i*38.5,Y=v=>66-v*2.4,W=[1,2,4,8,16,32]; let s=T(0,7,8.4,'Download speed by window size',bold)+T(298,7,7,'20 Mbps link',end);
+ [0,10,20].forEach(v=>s+=L(54,Y(v),256,Y(v),'#e3e8ed',.5)+T(50,Y(v)+2.5,7,v==20?'20 Mbps':v,end));
+ [[25,'#8a94a1',[11.1,19.3,19.3,19.3,19.3,19.3]],[50,'#526070',[7.2,13.9,18.6,18.6,18.6,18.6]],[100,C.ink,[4.2,8.2,15.3,17.2,17.2,17.2]]]
+ .forEach(([d,c,v])=>{s+=P(v.map((q,i)=>[X(i),Y(q)]),c,1.6)+v.map((q,i)=>`<circle cx="${X(i)}" cy="${Y(q)}" r="2" fill="${c}" stroke="#fff" stroke-width=".6"/>`).join('')});
+ s+=T(262,19.5,7,'25 ms RTT')+T(262,27,7,'50 ms')+T(262,34.5,7,'100 ms');
+ W.forEach((w,i)=>s+=T(X(i),74.5,7,w,mid)); s+=T(X(2.5),83,7,'window size (chunks of 64 KiB)',mid);
+ $('goodput').innerHTML=s;
+}
+
+// ---- system (docs/design.md, section 1) ------------------------------------------
+{
+ let s=''; const W='#fff',G='#526070';
+ const t=(x,y,z,str,c=C.ink,o='')=>`<text x="${x}" y="${y}" font-size="${z}" fill="${c}" ${o}>${str}</text>`;
+ const pic=(x,y,w,h,id)=>`<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/></clipPath><image href="assets/frames/full.jpg" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+ const play=(x,y,z)=>`<circle cx="${x}" cy="${y}" r="${z}" fill="${C.ink}" fill-opacity=".8"/><polygon points="${x-z*.32},${y-z*.5} ${x-z*.32},${y+z*.5} ${x+z*.55},${y}" fill="#fff"/>`;
+ // prepare: one video becomes a grid of qualities x segments
+ s+=t(0,8,10.4,'Prepare',C.ink,bold)+t(48,8,7.4,'6 qualities × 36 segments of 5 s; <tspan font-weight="600" fill="'+C.ink+'">teal: one viewer’s path</tspan>',G);
+ s+=pic(0,14,74,41.6,'src')+A(77,35,90,35,C.ink,1.4);
+ const pick=lv.bba.slice(13,29);
+ for(let r=0;r<6;r++) for(let c=0;c<16;c++) s+=R(112+c*11.65,14+r*7.1,10.7,6.2,pick[c]==5-r?C.bba:'#dde4ec');
+ s+=t(108,19.6,7,'1080p',C.ink,end)+t(108,55,7,'240p',C.ink,end);
+ // server
+ s+=A(205,58,205,70,C.ink,1.4);
+ s+=R(0,70,298,49,C.ink,'rx="3"')+t(9,83,10.4,'Server',W,bold)+t(289,83,7.4,'one asyncio task per client','#c9d1da',end);
+ [['Catalog','finds the segment'],['Handler','answers in order'],['Speed limiter','replays a network'],['Log','SQLite']].forEach(([a,b],i)=>{const x=[9,81,149,223][i],w=[66,62,68,66][i];
+  s+=R(x,89,w,24,'#2e3a48','rx="1.5"')+t(x+w/2,99.5,8,a,W,mid+' '+bold)+t(x+w/2,108.5,6.8,b,'#dde4ec',mid)});
+ // network
+ s+=A(125,163,125,121,C.ink,1.4)+A(171,119,171,162,C.ink,3.4);
+ s+=t(119,137,7.4,'<tspan font-family="PlexM" font-weight="500">GET_SEGMENT</tspan>',C.ink,end)+t(119,146,7,'name of next segment',C.ink,end);
+ s+=t(180,137,7.4,'<tspan font-family="PlexM" font-weight="500">SEGMENT</tspan>')+t(180,146,7,'5 s of video');
+ s+=t(0,137,8.6,'TCP',C.ink,bold)+t(0,146,7,'our protocol')+t(298,137,7,'AES-256',C.ink,end)+t(298,146,7,'optional',C.ink,end);
+ // client, stacked to show that many run at once
+ s+=R(8,150,290,8,'#d3dbe4','rx="3"')+R(4,154,294,96,'#e2e8ef','rx="3"')+R(0,158,294,96,'#f1f4f8',`rx="3" stroke="#c9d1da" stroke-width=".6"`);
+ s=s.replace(A(125,163,125,121,C.ink,1.4)+A(171,119,171,162,C.ink,3.4),'');
+ s+=A(125,170,125,121,C.ink,1.4)+A(171,119,171,170,C.ink,3.4);
+ s+=t(8,171,10.4,'Client',C.ink,bold)+t(48,171,7.4,'many at once',G);
+ // quality rule
+ s+=R(8,177,84,70,W,`rx="1.5" stroke="${C.ink}" stroke-width="1"`)+t(50,189,8.6,'Quality rule',C.ink,mid+' '+bold)+t(50,198.5,7,'pick one:',G,mid);
+ [['thr','Throughput'],['bba','BBA-0'],['ql','Q-learning']].forEach(([k,n],i)=>s+=R(18,204+i*13.5,6.5,6.5,C[k])+t(29,210+i*13.5,7.8,n));
+ // downloader and buffer
+ s+=R(112,171,74,26,W,`rx="1.5" stroke="${C.ink}" stroke-width="1"`)+t(149,181.5,8.6,'Downloader',C.ink,mid+' '+bold)+t(149,191,7,'whole or in chunks',C.ink,mid);
+ s+=R(112,211,74,36,W,`rx="1.5" stroke="${C.ink}" stroke-width="1"`)+t(149,220.5,8.6,'Buffer',C.ink,mid+' '+bold);
+ [5,5,3,1,1,1].forEach((q,i)=>{const h=2.2*(q+1); s+=R(118+i*10.5,237-h,9.3,h,C.bba)}); s+=t(149,244.6,7,'saved, not yet seen',C.ink,mid);
+ s+=A(95,184,110,184,C.ink,1.2)+A(110,229,95,229,C.ink,1.2)+A(149,199,149,210,C.ink,1.2);
+ // player
+ s+=pic(202,184,88,49.5,'out')+play(246,208.7,9)+t(246,244.6,7.4,'Player (ffplay)',C.ink,mid+' '+bold)+A(188,222,200,222,C.ink,1.2);
+ // learn and measure
+ s+=R(0,266,142,22,'#fdf0cf','rx="1.5"')+t(71,275,8,'Simulator',C.ink,mid+' '+bold)+t(71,284,7,'trains Q-learning before use',C.ink,mid)+A(50,265,50,249,C.ink,1.2);
+ s+=R(152,266,146,22,'#e2e8ef','rx="1.5"')+t(225,275,8,'Logs and report',C.ink,mid+' '+bold)+t(225,284,7,'every segment, both sides',C.ink,mid)+A(246,255,246,265,C.ink,1.2);
+ $('arch').innerHTML=s;
+}
+
+// ---- header ------------------------------------------------------------------------
+{
+ const b=298/16; let x=0,s='';
+ [['“SW”','magic',2,C.ink],['ver','',1,'#526070'],['type','',1,'#526070'],['request id','',4,C.ink],['payload length','',4,'#526070'],['CRC-32','',4,C.ink]].forEach(([a,_,n,f])=>{
+  s+=R(x*b+.4,4,n*b-.8,22,f)+`<text x="${(x+n/2)*b}" y="17.6" font-family="PlexC" font-weight="600" font-size="8" fill="#fff" text-anchor="middle">${a}</text>`+T((x+n/2)*b,34,6.8,n+' B',mid); x+=n});
+ s+=R(0,50,60,18,C.ink)+`<text x="30" y="61.6" font-size="7.6" fill="#fff" text-anchor="middle">16-byte header</text>`;
+ s+=R(61.5,50,190,18,'#e6ebf1')+T(156,61.6,7.6,'payload: JSON or video bytes, encrypted if type bit 7 is set',mid+' font-family="PlexC" font-weight="500"');
+ s+=R(253,50,45,18,'#fff',`stroke="${C.ink}" stroke-width=".6" stroke-dasharray="2 1.5"`)+T(275.5,61.6,7.6,'16 B tag',mid);
+ s+=T(298,77,6.8,'only when encrypted',end);
+ // one session, client on the left and server on the right
+ const xc=22,xs=252,m=(y,a,b)=>`<text x="${xc+8}" y="${y-2.4}" font-family="PlexM" font-weight="500" font-size="7.4" fill="${C.ink}">${a}</text>`+A(xc+2,y,xs-2,y,C.ink,.9)
+  +`<text x="${xs-8}" y="${y+9}" text-anchor="end" font-family="PlexM" font-weight="500" font-size="7.4" fill="${C.ink}">${b}</text>`+A(xs-2,y+11.4,xc+2,y+11.4,C.ink,.9);
+ s+=R(xc-4,134,xs-xc+8,34,'#dff3f0')+L(xc,99,xc,174,C.soft,.7)+L(xs,99,xs,174,C.soft,.7);
+ s+=T(xc,95,8.4,'Client',mid+' '+bold)+T(xs,95,8.4,'Server',mid+' '+bold);
+ s+=T(137,104.6,7.4,'swap encryption keys (X25519)',mid)+m(107,'HELLO','WELCOME')+m(149,'GET_SEGMENT','SEGMENT');
+ s+=T(137,128,7.4,'then the list of all segments and their sizes',mid)+T(143,146.6,7.4,'repeated for all 36 segments',mid);
+ s+=P([[262,122],[266,122],[266,174],[262,174]],C.ink,.8)+T(270,140,7,'locked',bold)+T(270,149,7,'AES-256')+T(270,158,7,'optional');
+ $('proto').innerHTML=s;
+}
+</script>
+</body>
+</html>
