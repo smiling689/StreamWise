@@ -6,6 +6,12 @@
 -- (Windows), or run:  tshark -X lua_script:tools/wireshark/streamwise.lua -r capture.pcapng
 -- The TCP port defaults to 9000 and can be changed under Preferences > Protocols > StreamWise.
 
+-- Wireshark 4.x provides the global `base` table; Wireshark 3.x does not, so fall back
+-- to its constants (BASE_NONE=0, BASE_DEC=1, BASE_HEX=2).
+local base = rawget(_G, "base") or {
+    NONE = 0, DEC = 1, HEX = 2, OCT = 3, DEC_HEX = 4, HEX_DEC = 5, CUSTOM = 6,
+}
+
 local streamwise = Proto("streamwise", "StreamWise Segment Protocol")
 
 local HEADER_LEN = 16
