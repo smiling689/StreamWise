@@ -195,6 +195,50 @@ connections. It requires an interactive matplotlib backend (TkAgg/QtAgg); if non
 found it falls back to saving `dashboard.png` in the log directory. Press Ctrl-C to stop
 all processes.
 
+### Live runtime-controlled demo (new `streamwise-live`, no WSL GUI required)
+
+The static commands above and the static trace/experiment paths are unchanged. The new
+`streamwise-live` entry point is a separate live-demo stack with a browser dashboard and
+a slider that changes the shared bottleneck rate at runtime instead of reading a preset
+trace:
+
+```bash
+# One-time after pulling the new package: register the new console script
+pip install -e . --no-deps
+
+# Live server + 4 headless clients (throughput, BBA-0, fixed:3, qlearning) + browser UI
+streamwise-live run --initial-mbps 30
+streamwise-live run --segments 18 --initial-mbps 30   # quick rehearsal
+streamwise-live run --log-dir logs/live-test --port 9000 --web-port 8000
+
+# Programmatic control while a live server is running
+streamwise-live server --initial-mbps 30 --control-port 9100
+streamwise-live web --port 8000 --control-url http://127.0.0.1:9100
+streamwise-live rate 4
+streamwise-live status
+streamwise-live status --web-url http://127.0.0.1:8000
+```
+
+`streamwise-live run` launches the four existing clients with `ffplay` video windows by
+default, plus the browser dashboard, and writes logs to `logs/live-<timestamp>/` (or
+`--log-dir`). The launcher queries the X11 screen size and automatically lays the four
+16:9 video frames out as a gapless 2x2 grid **on the left 70% of the screen** (visible
+frames include the WSLg decoration; on a 2560x1600 desktop this is 896x558 at x = 0/896
+and y = 242/800, touching edge-to-edge). On WSLg SDL ignores ffplay's own
+`-left`/`-top`, so an X11 helper moves the windows by title after they appear. Open the
+browser dashboard (`http://127.0.0.1:8000`) on the right 30%, optionally with F11
+full-screen. Override the automatic grid with `--video-width`, `--video-height`,
+`--video-y` (one value or four comma-separated values) and `--video-x "x1,x2,x3,x4"`.
+All four players are muted unless `--sound` is given (which enables audio on the
+throughput client only). Use `--player none` for a headless run with no WSLg dependency.
+
+Open `http://127.0.0.1:8000` in a Windows browser on the right 30% and drag the
+slider (0.1–40 Mbit/s; presets 30/8/4/2/1/0.5/0.1). The page polls
+`/api/v1/state`; the control API (`POST /api/v1/rate {"mbps": 4.0}` on
+`127.0.0.1:9100`) is shared by the slider, the `rate` command and tests. Only the shared
+(`global`) link is live-controlled; the encoding, client playback model, ABR algorithms
+and log schemas are unchanged.
+
 ## 6. Experiments and Report
 
 ```bash
