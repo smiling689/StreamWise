@@ -16,6 +16,7 @@ streamwise-client = "streamwise.client.__main__:main"
 streamwise-media = "streamwise.media.__main__:main"
 streamwise-experiment = "streamwise.experiments.__main__:main"
 streamwise-sim = "streamwise.sim.__main__:main"
+streamwise-live = "streamwise.live.launcher:main"
 
 [project.optional-dependencies]
 analysis = ["numpy", "pandas", "matplotlib"]
@@ -23,6 +24,9 @@ dev = ["pytest", "pytest-asyncio", "ruff"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"streamwise.live" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
