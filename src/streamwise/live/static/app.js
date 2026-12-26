@@ -8,6 +8,16 @@
     qlearning: "#1C9A76",
   };
   const FALLBACK = ["#7B5EA7", "#B5791E", "#2E6FBE", "#1C9A76", "#D96F2B"];
+  const QUALITY_STYLES = [
+    { level: 0, label: "240p · 400k", bg: "#BFE3DF", fg: "#12373c" },
+    { level: 1, label: "360p · 800k", bg: "#7FC8C1", fg: "#0d2d33" },
+    { level: 2, label: "480p · 1.2M", bg: "#3FA09A", fg: "#ffffff" },
+    { level: 3, label: "720p · 2.5M", bg: "#2B7A9B", fg: "#ffffff" },
+    { level: 4, label: "1080p · 5.0M", bg: "#2E5A9E", fg: "#ffffff" },
+    { level: 5, label: "1080p · 8.0M", bg: "#413B8F", fg: "#ffffff" },
+  ];
+  const QUALITY_BY_LEVEL = new Map(QUALITY_STYLES.map((q) => [q.level, q]));
+  const DEFAULT_QUALITY = { bg: "#9AA7B0", fg: "#ffffff" };
   const SLIDER_MAX = 40;
   const BITRATE_TICKS = [400, 800, 1200, 2500, 5000, 8000];
   const BITRATE_LABELS = ["240p 400k", "360p 800k", "480p 1.2M", "720p 2.5M", "1080p 5M", "1080p 8M"];
@@ -32,6 +42,8 @@
   const errorEl = $("error");
   const clientsEl = $("clients");
   const bitrateLegendEl = $("bitrateLegend");
+  const qualityLegendEl = $("qualityLegend");
+  const downloadRowsEl = $("downloadRows");
 
   function escapeHtml(value) {
     return String(value)
@@ -397,7 +409,7 @@
             <span class="c-kbps">${escapeHtml(code ? code + " · " : "")}${escapeHtml(kbps)}</span>
           </div>
           <div class="c-meta">
-            <span>buffer <b>${escapeHtml(buffer)}</b></span>
+            <span title="Estimated live buffer: last logged buffer_after_s minus playing time since then">buffer (live) <b>${escapeHtml(buffer)}</b></span>
             <span>stalls <b>${escapeHtml(String(c.stall_count ?? 0))}</b></span>
           </div>
         </article>`;
@@ -405,6 +417,91 @@
     }
     clientsEl.innerHTML = html || `<div class="panel" style="padding:16px;color:#6a7884">waiting for clients…</div>`;
     bitrateLegendEl.innerHTML = legendParts.join("");
+  }
+
+  function renderQualityLegend() {
+    qualityLegendEl.innerHTML =
+      QUALITY_STYLES.map(
+        (q) =>
+          `<span><i class="swatch" style="background:${q.bg}"></i>${escapeHtml(q.label)}</span>`
+      ).join("") +
+      `<span><i class="swatch swatch-playing"></i>playing now</span>` +
+      `<span><i class="swatch swatch-pending"></i>next / downloading</span>`;
+  }
+
+  function formatRate(kbps) {
+    if (!Number.isFinite(kbps) || kbps <= 0) return "—";
+    if (kbps >= 1000) return `${(kbps / 1000).toFixed(kbps % 1000 === 0 ? 0 : 1)} Mbit/s`;
+    return `${Math.round(kbps)} kbps`;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const h = String(hex).replace("#", "");
+    if (h.length !== 6) return hex;
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+
+  function renderDownloads(data) {
+    const order = data.client_order && data.client_order.length
+      ? data.client_order
+      : Object.keys(data.clients || {});
+    let html = "";
+    for (const label of order) {
+      const c = (data.clients || {})[label];
+      if (!c) continue;
+      const segments = (c.downloaded || []).slice().sort((a, b) => Number(a.seq) - Number(b.seq));
+      const playingSeq =
+        c.playing_seq !== null && c.playing_seq !== undefined ? Number(c.playing_seq) : null;
+      const chips = segments.map((seg, idx) => {
+        const level = Number(seg.level);
+        const quality = QUALITY_BY_LEVEL.get(level) || DEFAULT_QUALITY;
+        const kbps = Number(seg.bitrate_kbps) || 0;
+        const isPlaying = playingSeq !== null && Number(seg.seq) === playingSeq;
+        const tip =
+          (isPlaying ? "▶ playing now · " : "") +
+          `seq ${seg.seq} · ${seg.resolution || "?"} · ${formatRate(kbps)}`;
+        const classes =
+          (idx === segments.length - 1 ? " latest" : "") + (isPlaying ? " playing" : "");
+        return (
+          `<span class="seg-chip${classes}" ` +
+          `style="background:${quality.bg};color:${quality.fg}" ` +
+          `title="${escapeHtml(tip)}">${escapeHtml(String(seg.seq))}</span>`
+        );
+      }).join("");
+      let pending = "";
+      if (c.next_seq !== null && c.next_seq !== undefined) {
+        const hasLevel = c.next_level !== null && c.next_level !== undefined;
+        const quality = hasLevel
+          ? QUALITY_BY_LEVEL.get(Number(c.next_level)) || DEFAULT_QUALITY
+          : null;
+        const kbps = Number(c.next_bitrate_kbps) || 0;
+        let tip = `seq ${c.next_seq} · downloading / next`;
+        let style = "";
+        let knownClass = "";
+        if (quality) {
+          const res = c.next_resolution || "?";
+          tip = `seq ${c.next_seq} · ${res} · ${formatRate(kbps)} · downloading…`;
+          style =
+            `border:2px dashed ${quality.bg};` +
+            `color:${quality.fg};` +
+            `background:${hexToRgba(quality.bg, 0.24)};`;
+          knownClass = " known";
+        } else {
+          tip += " (quality appears when complete)";
+        }
+        pending =
+          `<span class="seg-chip pending${knownClass}" style="${style}" ` +
+          `title="${escapeHtml(tip)}">${escapeHtml(String(c.next_seq))}</span>`;
+      }
+      html +=
+        `<div class="download-row">` +
+        `<div class="download-label" title="${escapeHtml(label)}">${escapeHtml(label)}</div>` +
+        `<div class="seg-strip">${chips || (pending ? "" : '<span class="seg-empty">no completed segments yet…</span>')}${pending}</div>` +
+        `</div>`;
+    }
+    downloadRowsEl.innerHTML =
+      html || `<div class="seg-empty" style="padding:4px 0">waiting for clients…</div>`;
   }
 
   function enabledStatus(status, stalled) {
@@ -433,6 +530,7 @@
 
     setConnection("pill-live", "live");
     renderClients(data);
+    renderDownloads(data);
     drawBandwidthChart(data);
     drawBitrateChart(data);
   }
@@ -450,6 +548,8 @@
         showError(`live state unavailable: ${err.message}`);
       } else {
         clientsEl.innerHTML = `<div class="panel" style="padding:16px;color:#6a7884">waiting for live server…</div>`;
+        downloadRowsEl.innerHTML =
+          `<div class="seg-empty" style="padding:4px 0">waiting for live server…</div>`;
         drawPlaceholder($("bwChart"), "waiting for live state…");
         drawPlaceholder($("bitrateChart"), "waiting for clients…");
       }
@@ -513,6 +613,7 @@
     }
   });
 
+  renderQualityLegend();
   poll();
   setInterval(poll, 500);
 })();

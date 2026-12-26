@@ -41,6 +41,7 @@ class DashboardConfig:
     control_url: str
     server_db: Path | None
     clients: tuple[ClientSource, ...] = ()
+    segment_count: int | None = None
 
 
 def parse_client_source(value: str) -> ClientSource:
@@ -142,7 +143,11 @@ def _segment_records(segments: list[dict[str, Any]]) -> dict[int, dict[str, Any]
 
 
 def client_snapshot(
-    label: str, db_path: Path, server_started_at: float, server_elapsed: float
+    label: str,
+    db_path: Path,
+    server_started_at: float,
+    server_elapsed: float,
+    default_segment_count: int | None = None,
 ) -> dict[str, Any]:
     base: dict[str, Any] = {
         "label": label,
@@ -157,6 +162,13 @@ def client_snapshot(
         "stall_count": 0,
         "stalled": False,
         "history": [],
+        "downloaded": [],
+        "playing_seq": None,
+        "next_seq": None,
+        "next_level": None,
+        "next_resolution": None,
+        "next_bitrate_kbps": None,
+        "server_session_id": None,
     }
     con = _connect_ro(db_path)
     if con is None:
@@ -173,6 +185,7 @@ def client_snapshot(
         origin_offset = started_at - server_started_at
         now_client = server_elapsed - origin_offset
         base["client_name"] = str(session.get("client_name") or label)
+        base["server_session_id"] = session.get("server_session_id")
         base["abr"] = str(session.get("abr") or "")
         base["status"] = str(session.get("status") or "running")
         startup = float(session.get("startup_delay_s") or 0.0)
@@ -182,6 +195,8 @@ def client_snapshot(
             cfg = json.loads(session.get("config") or "{}")
             if isinstance(cfg, dict) and cfg.get("max_segments"):
                 planned = int(cfg["max_segments"])
+        if planned <= 0 and default_segment_count:
+            planned = int(default_segment_count)
 
         segments: list[dict[str, Any]] = []
         seg_cols = _table_columns(con, "segments") if "segments" in tables else set()
@@ -205,6 +220,28 @@ def client_snapshot(
         base["history"] = history
 
         by_seq = _segment_records(segments)
+        downloaded: list[dict[str, Any]] = []
+        for seq in sorted(by_seq):
+            seg_row = by_seq[seq]
+            try:
+                downloaded.append(
+                    {
+                        "seq": seq,
+                        "level": int(seg_row.get("level") or 0),
+                        "resolution": str(seg_row.get("resolution") or ""),
+                        "bitrate_kbps": float(seg_row.get("bitrate_kbps") or 0.0),
+                        "done_t": round(origin_offset + float(seg_row.get("done_t") or 0.0), 3),
+                    }
+                )
+            except (TypeError, ValueError):
+                continue
+        base["downloaded"] = downloaded
+        next_seq: int | None = None
+        if base["status"] == "running":
+            last_seq = max(by_seq) if by_seq else -1
+            if planned <= 0 or last_seq + 1 < planned:
+                next_seq = last_seq + 1
+        base["next_seq"] = next_seq
         stall_ends = {
             int(r["seq"]): float(r["end_t"])
             for r in stalls
@@ -248,6 +285,7 @@ def client_snapshot(
                 inferred_active_stall = True
         active_stall = row_active_stall or inferred_active_stall
         base["stalled"] = active_stall
+        base["playing_seq"] = playing_seq if not active_stall else None
         # A stall row exists only after the stall ends; count an inferred live stall right
         # away, and do not double-count a row that is itself still active.
         completed_or_recorded = len(stalls) if stalls else int(session.get("stall_count") or 0)
@@ -267,8 +305,6 @@ def client_snapshot(
             base["resolution"] = str(row.get("resolution") or "—")
             with contextlib.suppress(TypeError, ValueError):
                 base["bitrate_kbps"] = float(row.get("bitrate_kbps") or 0.0)
-            with contextlib.suppress(TypeError, ValueError):
-                base["buffer_s"] = round(float(row.get("buffer_after_s") or 0.0), 2)
 
         if active_stall:
             base["playing"] = "STALL"
@@ -280,11 +316,54 @@ def client_snapshot(
             base["playing"] = "buffering"
         else:
             base["playing"] = "—"
+
+        # Live buffer estimate.  The client SQLite log only stores the buffer right after
+        # each segment finishes downloading (``buffer_after_s``); while no new segment
+        # arrives, playback keeps draining it.  Start from the newest logged value and
+        # subtract the time spent playing since that arrival (0 during an active stall).
+        if by_seq:
+            latest_row = by_seq[max(by_seq)]
+            with contextlib.suppress(TypeError, ValueError):
+                buffer_after = float(latest_row.get("buffer_after_s") or 0.0)
+                done_t = float(latest_row.get("done_t") or 0.0)
+                if active_stall:
+                    live_buffer = 0.0
+                elif now_client < startup:
+                    live_buffer = buffer_after
+                else:
+                    drained_for = max(0.0, now_client - max(done_t, startup))
+                    live_buffer = max(0.0, buffer_after - drained_for)
+                base["buffer_s"] = round(live_buffer, 2)
         return base
     except sqlite3.Error:
         return base
     finally:
         con.close()
+
+
+def apply_in_flight(
+    snapshot: dict[str, Any], in_flight: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """Attach the selected quality of a currently transmitting segment, when known."""
+    session_id = snapshot.get("server_session_id")
+    if not session_id or snapshot.get("status") != "running":
+        return snapshot
+    info = in_flight.get(str(session_id))
+    if not isinstance(info, dict) or info.get("seq") is None:
+        return snapshot
+    try:
+        snapshot["next_seq"] = int(info["seq"])
+    except (TypeError, ValueError):
+        return snapshot
+    with contextlib.suppress(TypeError, ValueError):
+        if info.get("level") is not None:
+            snapshot["next_level"] = int(info["level"])
+    if info.get("resolution") is not None:
+        snapshot["next_resolution"] = str(info["resolution"])
+    with contextlib.suppress(TypeError, ValueError):
+        if info.get("bitrate_kbps") is not None:
+            snapshot["next_bitrate_kbps"] = float(info["bitrate_kbps"])
+    return snapshot
 
 
 def build_state(config: DashboardConfig) -> dict[str, Any]:
@@ -293,8 +372,18 @@ def build_state(config: DashboardConfig) -> dict[str, Any]:
     elapsed = float(control_state.get("elapsed_s", 0.0))
     series = measured_series(config.server_db, started_at)
     measured = series[-1]["mbps"] if series else 0.0
+    in_flight = control_state.get("in_flight") or {}
     clients = {
-        source.label: client_snapshot(source.label, source.db_path, started_at, elapsed)
+        source.label: apply_in_flight(
+            client_snapshot(
+                source.label,
+                source.db_path,
+                started_at,
+                elapsed,
+                config.segment_count,
+            ),
+            in_flight,
+        )
         for source in config.clients
     }
     return {
@@ -442,6 +531,7 @@ __all__ = [
     "ClientSource",
     "DashboardConfig",
     "DashboardHTTPServer",
+    "apply_in_flight",
     "build_state",
     "client_snapshot",
     "measured_series",

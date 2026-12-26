@@ -13,8 +13,10 @@ import asyncio
 import contextlib
 import logging
 import signal
+import time
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from streamwise.common.crypto import load_psk
 from streamwise.live.control import RateController, start_control_server, validate_rate
@@ -76,6 +78,7 @@ class LiveStreamServer(StreamServer):
         catalog: MediaCatalog,
         txlog: TransmissionLog,
         shapers: LiveShaperFactory,
+        controller: RateController | None = None,
     ) -> None:
         # Let the static base constructor build the unchanged chunking/handler machinery
         # without constructing a static trace bucket, then inject the live factory.
@@ -89,6 +92,35 @@ class LiveStreamServer(StreamServer):
         )
         super().__init__(static_config, catalog, txlog)
         self._shapers = shapers  # type: ignore[assignment]
+        self._in_flight: dict[str, dict[str, Any]] = {}
+        if controller is not None:
+            controller.set_in_flight_provider(self.in_flight_snapshot)
+
+    def in_flight_snapshot(self) -> dict[str, dict[str, Any]]:
+        """Currently transmitting whole-segment requests, keyed by server session ID."""
+        return {session_id: dict(entry) for session_id, entry in self._in_flight.items()}
+
+    async def _handle_segment(  # type: ignore[override]
+        self, session: Any, writer: Any, msg: Any
+    ) -> None:
+        """Record the selected quality while the response is still being shaped."""
+        seg = self.catalog.resolve(msg.text())
+        entry: dict[str, Any] | None = None
+        if seg is not None:
+            entry = {
+                "seq": seg.seq,
+                "level": seg.level,
+                "resolution": seg.resolution,
+                "bitrate_kbps": seg.bitrate_kbps,
+                "bytes": seg.size,
+                "started_at": time.time(),
+            }
+            self._in_flight[session.session_id] = entry
+        try:
+            await super()._handle_segment(session, writer, msg)
+        finally:
+            if entry is not None:
+                self._in_flight.pop(session.session_id, None)
 
 
 def build_server_config(args: argparse.Namespace) -> ServerConfig:
@@ -119,7 +151,7 @@ async def run_live_server(args: argparse.Namespace) -> None:
         loop = asyncio.get_running_loop()
         shapers = LiveShaperFactory(trace, live_config.shaping.burst_bytes, loop=loop)
         controller = RateController(trace, shapers)
-        server = LiveStreamServer(live_config, catalog, txlog, shapers)
+        server = LiveStreamServer(live_config, catalog, txlog, shapers, controller)
         control = start_control_server(controller, args.control_host, args.control_port)
         stop = asyncio.Event()
         for sig in (signal.SIGINT, signal.SIGTERM):

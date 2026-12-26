@@ -93,6 +93,13 @@ def add_web_arguments(parser: argparse.ArgumentParser) -> None:
         help="live server SQLite log DB for measured throughput",
     )
     parser.add_argument(
+        "--segment-count",
+        type=int,
+        default=None,
+        help="total segments per client video (avoids treating the final segment as "
+        "still downloading when clients have max_segments unset)",
+    )
+    parser.add_argument(
         "--client",
         type=_client_arg,
         action="append",
@@ -238,10 +245,14 @@ def _print_error(message: str) -> None:
 
 
 def command_web(args: argparse.Namespace) -> int:
+    if args.segment_count is not None and args.segment_count <= 0:
+        _print_error("--segment-count must be positive")
+        return 2
     config = DashboardConfig(
         control_url=args.control_url,
         server_db=args.server_db,
         clients=tuple(args.client or ()),
+        segment_count=args.segment_count,
     )
     try:
         serve_dashboard(config, args.host, args.port)
@@ -338,6 +349,22 @@ def _wait_for(predicate: Any, proc: subprocess.Popen[Any], timeout: float) -> bo
                 return True
         time.sleep(0.1)
     return False
+
+
+def _manifest_segment_count(media_dir: Path, video: str) -> int | None:
+    """Read the manifest segment count before clients start (for end-of-stream logic)."""
+    try:
+        data = json.loads((media_dir / video / "manifest.json").read_text(encoding="utf-8"))
+        count = data.get("segment_count")
+        if count is None and isinstance(data.get("segment_durations"), list):
+            count = len(data["segment_durations"])
+        if count is not None:
+            count_int = int(count)
+            if count_int > 0:
+                return count_int
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
 
 
 def command_run(args: argparse.Namespace) -> int:
@@ -471,6 +498,9 @@ def command_run(args: argparse.Namespace) -> int:
         ]
         for key, _name, _abr, db_path in clients:
             web_cmd += ["--client", f"{key}={db_path}"]
+        segment_count = _manifest_segment_count(args.media_dir, args.video)
+        if segment_count is not None:
+            web_cmd += ["--segment-count", str(segment_count)]
         if args.verbose:
             web_cmd.append("--verbose")
         web_proc = subprocess.Popen(

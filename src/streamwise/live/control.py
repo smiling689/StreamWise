@@ -19,6 +19,7 @@ import math
 import threading
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
@@ -58,9 +59,16 @@ class RateController:
     def __init__(self, trace: LiveBandwidthTrace, shaper: LiveShaperFactory) -> None:
         self.trace = trace
         self.shaper = shaper
+        self._in_flight_provider: Callable[[], dict[str, dict[str, Any]]] | None = None
+
+    def set_in_flight_provider(
+        self, provider: Callable[[], dict[str, dict[str, Any]]] | None
+    ) -> None:
+        """Register an optional callback returning currently transmitting segments."""
+        self._in_flight_provider = provider
 
     def state(self) -> dict[str, Any]:
-        return {
+        state: dict[str, Any] = {
             "version": API_VERSION,
             "started_at": self.trace.started_at,
             "elapsed_s": round(self.trace.elapsed(), 3),
@@ -69,6 +77,9 @@ class RateController:
                 {"t": round(t, 3), "mbps": round(mbps, 3)} for t, mbps in self.trace.history()
             ],
         }
+        if self._in_flight_provider is not None:
+            state["in_flight"] = self._in_flight_provider()
+        return state
 
     def set_rate(self, mbps: Any) -> dict[str, Any]:
         rate = validate_rate(mbps)

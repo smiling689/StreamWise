@@ -219,6 +219,9 @@ streamwise-live status
 streamwise-live status --web-url http://127.0.0.1:8000
 ```
 
+`streamwise-live run` passes the manifest segment count to the dashboard so the end of
+the video is not mistaken for a stall or a nonexistent next segment; standalone
+`streamwise-live web` accepts `--segment-count N` for the same purpose.
 `streamwise-live run` launches the four existing clients with `ffplay` video windows by
 default, plus the browser dashboard, and writes logs to `logs/live-<timestamp>/` (or
 `--log-dir`). The launcher queries the X11 screen size and automatically lays the four
@@ -237,7 +240,19 @@ slider (0.1–40 Mbit/s; presets 30/8/4/2/1/0.5/0.1). The page polls
 `/api/v1/state`; the control API (`POST /api/v1/rate {"mbps": 4.0}` on
 `127.0.0.1:9100`) is shared by the slider, the `rate` command and tests. Only the shared
 (`global`) link is live-controlled; the encoding, client playback model, ABR algorithms
-and log schemas are unchanged.
+and log schemas are unchanged. The dashboard also lists all completed downloads per client: each numbered chip is a
+downloaded segment, coloured by quality level (legend: 240p 400k through 1080p 8M), and
+its hover tooltip shows sequence number, resolution and nominal bitrate. The segment
+currently being played has a pulsing gold ring (and a `▶ playing now` tooltip). A dashed chip
+after the completed ones marks the next/in-flight segment; when the live server reports
+an active `GET_SEGMENT` for that session, the dashed chip is tinted with the selected
+quality colour and its tooltip shows resolution/bitrate (otherwise it is neutral until
+the download completes). The live server exposes this via the control state's
+`in_flight` map keyed by server session ID. The
+dashboard's `buffer (live)` value is an estimate:
+the newest logged `buffer_after_s` minus playback time elapsed since that segment
+arrived (clamped at zero; zero/STALL while stalled), because clients log buffer only
+when a segment finishes downloading.
 
 ## 6. Experiments and Report
 

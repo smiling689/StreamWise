@@ -21,6 +21,7 @@ from streamwise.live.control import (
 from streamwise.live.dashboard import (
     ClientSource,
     DashboardConfig,
+    apply_in_flight,
     client_snapshot,
     measured_series,
     start_dashboard_server,
@@ -105,6 +106,42 @@ def test_live_trace_preserves_past_and_changes_future() -> None:
         assert trace.time_to_send(t0, nbytes) == pytest.approx(static.time_to_send(t0, nbytes))
 
 
+def test_apply_in_flight_exposes_downloading_quality() -> None:
+    snapshot = {
+        "server_session_id": "server-1",
+        "status": "running",
+        "next_seq": 2,
+        "next_level": None,
+        "next_resolution": None,
+        "next_bitrate_kbps": None,
+    }
+    result = apply_in_flight(
+        snapshot,
+        {
+            "server-1": {
+                "seq": 2,
+                "level": 5,
+                "resolution": "1080p",
+                "bitrate_kbps": 8000,
+                "started_at": 1000.0,
+            }
+        },
+    )
+    assert result is snapshot
+    assert result["next_seq"] == 2
+    assert result["next_level"] == 5
+    assert result["next_resolution"] == "1080p"
+    assert result["next_bitrate_kbps"] == 8000.0
+
+    # A completed session or a different server session is left untouched.
+    completed = {"server_session_id": "server-1", "status": "completed"}
+    assert apply_in_flight(completed, {"server-1": {"seq": 2, "level": 3}}) == {
+        "server_session_id": "server-1",
+        "status": "completed",
+    }
+    assert apply_in_flight(snapshot, {"other": {"seq": 2, "level": 3}}) == snapshot
+
+
 def test_live_trace_validation_and_past_change() -> None:
     now = [0.0]
     trace = LiveBandwidthTrace(8.0, clock=lambda: now[0])
@@ -149,11 +186,15 @@ async def test_control_api_round_trip() -> None:
     trace = LiveBandwidthTrace(30.0, started_at=1000.0)
     shaper = LiveShaperFactory(trace, 32 * 1024)
     controller = RateController(trace, shaper)
+    controller.set_in_flight_provider(
+        lambda: {"server-1": {"seq": 2, "level": 5, "resolution": "1080p", "bitrate_kbps": 8000}}
+    )
     server = start_control_server(controller, "127.0.0.1", 0)
     try:
         state = await asyncio.to_thread(fetch_state, server.url)
         assert state["configured_mbps"] == 30.0
         assert state["rate_history"] == [{"t": 0.0, "mbps": 30.0}]
+        assert state["in_flight"]["server-1"]["level"] == 5
 
         changed = await asyncio.to_thread(send_rate, server.url, 4.0)
         assert changed["ok"] is True
@@ -268,14 +309,33 @@ def test_client_snapshot_and_measured_series(tmp_path: Path) -> None:
     client_db = tmp_path / "client.db"
     _write_client_db(client_db, server_started_at + 0.2)
 
-    snapshot = client_snapshot("throughput", client_db, server_started_at, 5.5)
+    snapshot = client_snapshot("throughput", client_db, server_started_at, 1.8)
     assert snapshot["status"] == "running"
-    assert snapshot["playing"] == "1080p"
-    assert snapshot["resolution"] == "1080p"
-    assert snapshot["bitrate_kbps"] == 5000.0
-    assert snapshot["buffer_s"] == 2.0
+    assert snapshot["playing"] == "240p"
+    assert snapshot["playing_seq"] == 0
+    assert snapshot["resolution"] == "240p"
+    assert snapshot["bitrate_kbps"] == 400.0
+    # Latest segment arrived at done_t=1.3 (relative origin), buffer_after_s=2.0.
+    # now_client = elapsed - origin_offset (0.2) = 1.6, so it drained for 0.3 s.
+    assert snapshot["buffer_s"] == pytest.approx(1.7, abs=0.02)
     assert snapshot["history"][0][1] == 400.0
     assert snapshot["history"][1][1] == 5000.0
+    assert [s["seq"] for s in snapshot["downloaded"]] == [0, 1]
+    assert snapshot["downloaded"][0]["level"] == 0
+    assert snapshot["downloaded"][0]["resolution"] == "240p"
+    assert snapshot["downloaded"][0]["bitrate_kbps"] == 400.0
+    assert snapshot["downloaded"][1]["level"] == 4
+    assert snapshot["downloaded"][1]["resolution"] == "1080p"
+    assert snapshot["downloaded"][1]["bitrate_kbps"] == 5000.0
+    assert snapshot["next_seq"] == 2
+
+    later = client_snapshot("throughput", client_db, server_started_at, 5.5)
+    assert later["playing"] == "1080p"
+    assert later["playing_seq"] == 1
+    assert later["resolution"] == "1080p"
+    assert later["bitrate_kbps"] == 5000.0
+    # By now playback has drained the last logged buffer completely.
+    assert later["buffer_s"] == 0.0
 
     # Empty/missing server DB is safe and yields an empty measured series.
     assert measured_series(None, server_started_at) == []
@@ -320,12 +380,68 @@ def test_client_snapshot_counts_stall_at_start(tmp_path: Path) -> None:
     assert before["stalled"] is False
     assert before["stall_count"] == 0
     assert before["playing"] == "240p"
+    assert before["playing_seq"] == 0
+    assert before["next_seq"] == 1
+    assert [seg["seq"] for seg in before["downloaded"]] == [0]
+    # Segment 0 arrived at done_t=0.3 with 5.0 s buffer; now_client=1.9 so 3.4 s remain.
+    assert before["buffer_s"] == pytest.approx(3.4, abs=0.02)
 
     # The segment ends at t=5; the next segment has not arrived yet, so the stall is live.
     during = client_snapshot("throughput", client_db, server_started_at, 5.2)
     assert during["stalled"] is True
     assert during["playing"] == "STALL"
+    assert during["playing_seq"] is None
     assert during["stall_count"] == 1
+    assert during["buffer_s"] == 0.0
+
+
+def test_last_segment_not_marked_as_stalling_or_next(tmp_path: Path) -> None:
+    server_started_at = 1000.0
+    db = tmp_path / "fixed.db"
+    log = ClientLog(db)
+    log.session_started(
+        "fixed-1",
+        "client3",
+        "bbb",
+        "fixed:3",
+        "127.0.0.1:9000",
+        server_started_at,
+        {"max_segments": None},
+    )
+    for seq in (0, 1):
+        log.segment(
+            "fixed-1",
+            SegmentRecord(
+                seq=seq,
+                level=3,
+                resolution="720p",
+                bitrate_kbps=2500,
+                filename=f"bbb-720p-2500k-{seq}.ts",
+                bytes=1000,
+                wait_s=0.0,
+                request_t=0.1 + seq * 0.1,
+                first_byte_t=0.2 + seq * 0.1,
+                done_t=0.3 + seq * 0.1,
+                throughput_bps=8_000_000,
+                buffer_before_s=0.0,
+                buffer_after_s=5.0 + seq * 5.0,
+            ),
+        )
+    log.close()
+
+    # Only two segments exist. While the second one plays there is no next download.
+    mid = client_snapshot("fixed", db, server_started_at, 5.3, default_segment_count=2)
+    assert mid["playing_seq"] == 1
+    assert mid["next_seq"] is None
+    assert mid["stalled"] is False
+
+    # After the final segment ends (before the session row turns completed) neither a
+    # bogus STALL nor a made-up segment #2 may appear.
+    end = client_snapshot("fixed", db, server_started_at, 10.2, default_segment_count=2)
+    assert end["playing_seq"] is None
+    assert end["next_seq"] is None
+    assert end["stalled"] is False
+    assert end["playing"] != "STALL"
 
 
 async def test_dashboard_http_round_trip(tmp_path: Path) -> None:
@@ -346,6 +462,10 @@ async def test_dashboard_http_round_trip(tmp_path: Path) -> None:
         assert state["configured_mbps"] == 30.0
         assert state["clients"]["throughput"]["label"] == "throughput"
         assert state["client_order"] == ["throughput"]
+        downloaded = state["clients"]["throughput"]["downloaded"]
+        assert [seg["seq"] for seg in downloaded] == [0, 1]
+        assert downloaded[1]["bitrate_kbps"] == 5000.0
+        assert state["clients"]["throughput"]["next_seq"] == 2
 
         request = urllib.request.Request(
             f"{web.url}/api/v1/rate",

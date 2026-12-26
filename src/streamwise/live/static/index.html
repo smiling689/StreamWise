@@ -56,9 +56,20 @@
     <section class="clients-section">
       <div class="section-head">
         <h2>Clients</h2>
-        <span>headless playback · same shared link</span>
+        <span>playback status · same shared link</span>
       </div>
       <div id="clients" class="clients-grid"></div>
+    </section>
+
+    <section class="downloads-panel panel">
+      <div class="chart-head">
+        <div>
+          <h2>Downloaded segments</h2>
+          <p>completed = filled · colour = quality · gold ring = playing now · dashed = downloading</p>
+        </div>
+        <div id="qualityLegend" class="legend quality-legend"></div>
+      </div>
+      <div id="downloadRows" class="download-rows"></div>
     </section>
 
     <section class="charts-grid">
