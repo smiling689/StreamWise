@@ -195,34 +195,24 @@ connections. It requires an interactive matplotlib backend (TkAgg/QtAgg); if non
 found it falls back to saving `dashboard.png` in the log directory. Press Ctrl-C to stop
 all processes.
 
-### Live runtime-controlled demo (new `streamwise-live`, no WSL GUI required)
+### Live runtime-controlled demo (`streamwise-live`, WSLg optional)
 
-The static commands above and the static trace/experiment paths are unchanged. The new
+The static commands above and the static trace/experiment paths are unchanged. The
 `streamwise-live` entry point is a separate live-demo stack with a browser dashboard and
-a slider that changes the shared bottleneck rate at runtime instead of reading a preset
-trace:
+a slider that changes the shared bottleneck rate at runtime instead of replaying a preset
+trace. The single-video demo is the default (no subcommand needed); the four-client
+shared-bottleneck demo remains available as `streamwise-live run`.
 
 ```bash
-# One-time after pulling the new package: register the new console script
+# One-time after pulling the package (if the console script is not registered yet)
 pip install -e . --no-deps
-
-# Live server + 4 headless clients (throughput, BBA-0, fixed:3, qlearning) + browser UI
-streamwise-live run --initial-mbps 30
-streamwise-live run --segments 18 --initial-mbps 30   # quick rehearsal
-streamwise-live run --log-dir logs/live-test --port 9000 --web-port 8000
-
-# Programmatic control while a live server is running
-streamwise-live server --initial-mbps 30 --control-port 9100
-streamwise-live web --port 8000 --control-url http://127.0.0.1:9100
-streamwise-live rate 4
-streamwise-live status
-streamwise-live status --web-url http://127.0.0.1:8000
 ```
 
-### Single-video bandwidth-change demo
+#### Single-video bandwidth-change demo
 
-For showing one video adapting while bandwidth changes, use the dedicated `single`
-subcommand (the four-client `run` command above remains available):
+For showing one video adapting while bandwidth changes, run the `single` demo. The bare
+`streamwise-live` command selects it with the default ABR (BBA-0), initial 8 Mbit/s link
+rate, audio on, one video window on the left half and the browser dashboard on the right:
 
 ```bash
 # Shortest forms: no subcommand needed, just the ABR name (default: buffer/BBA-0)
@@ -244,57 +234,105 @@ streamwise-live throughput --no-video
 ```
 
 Aliases: `bba`/`bba-0` → `buffer`, `ql`/`q-learn`/`q_learning` → `qlearning`.
-Advanced options such as `--initial-mbps`, `--segments`, `--log-dir`, ports and
-`--video-width/height/x/y` remain available when needed.
+
+Common options (all have the defaults shown; advanced orchestration flags are in
+`streamwise-live single --help`):
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `ABR` (positional) / `--abr SPEC` | `buffer` (BBA-0) | `throughput`, `buffer`/`bba`, `fixed:<level\|min\|max>` (e.g. `fixed:3`), `qlearning`/`ql`; parameters as in `throughput:window=5,safety=0.9`. The positional form wins if both are given. |
+| `--headless`, `--no-video` | off | same as `--player none`: no ffplay window |
+| `--mute` | off | mute audio (sound is on by default) |
+| `--initial-mbps` | 8 | initial link rate; must be > 0 and <= 12 Mbit/s |
+| `--segments N` | all | stop the client after N segments |
+| `--log-dir DIR` | `logs/live-single-<time>` | runtime artifacts (SQLite DBs, process logs, `layout.log`) |
+| `--port`, `--web-port`, `--control-port` | 9000, 8000, 9100 | TCP server, dashboard and control API ports |
+| `--video`, `--media-dir` | `bbb`, `media` | video name and media directory |
+| `--video-width`, `--video-height`, `--video-x`, `--video-y` | auto | override the automatic left-half ffplay frame |
 
 This starts one live server, one client and a single-video dashboard. The ffplay
 window is placed automatically on the left half of the screen (16:9 preserved, WSLg
-decoration compensated) and kept there if SDL/WSLg tries to re-centre it; the browser
-dashboard is intended for the right half (`http://127.0.0.1:8000`, with a single large
-playback card, live buffer/stall indicators, downloaded-segment strip, bandwidth chart
-and ABR bitrate history). The initial link rate defaults to 8 Mbit/s (`--initial-mbps`,
-allowed range 0.1–12).
-Sound is on by default; add `--mute` to silence it.
-Override placement with `--video-width`, `--video-height`, `--video-x`, `--video-y`.
-The single-video slider controls the dynamic link in the 0–12 Mbit/s range (presets
-12/8/4/2/1/0.5/0; 0 means a fully blocked link until the slider is raised again), and
-`streamwise-live rate/status` keep working against the same control API.
+decoration compensated) and kept there if SDL/WSLg tries to re-centre it; open
+`http://127.0.0.1:8000` in a browser and put it on the right half. The dashboard shows
+one large playback card (current resolution/level, nominal bitrate, live buffer, stall
+count and STALL label), the downloaded-segment strip, the shared-link bandwidth chart
+and the per-client ABR requested-bitrate chart.
 
+The single-video slider controls the dynamic link in the **0–12 Mbit/s** range (step
+0.1; presets 12/8/4/2/1/0.5/0). Setting 0 blocks the link until the slider is raised
+again, so the buffer drains and playback stalls; this is intentional and useful for
+showing recovery. `streamwise-live rate/status` keep working against the same control
+API (0–40 Mbit/s). Logs go to `logs/live-single-<timestamp>/` by default.
+
+#### Four-client shared-bottleneck demo
+
+```bash
+# Live server + 4 clients (throughput, BBA-0, fixed:3, qlearning) + browser UI
+streamwise-live run --initial-mbps 30
+streamwise-live run --segments 18 --initial-mbps 30   # quick rehearsal
+streamwise-live run --log-dir logs/live-test --port 9000 --web-port 8000
+streamwise-live run --mute --player none               # headless, silent
+```
+
+`streamwise-live run` launches the four existing clients with `ffplay` video windows by
+default, plus the browser dashboard, and writes logs to `logs/live-<timestamp>/` (or
+`--log-dir`). The initial shared link rate defaults to 30 Mbit/s. The launcher queries
+the X11 screen size and automatically lays the four 16:9 video frames out as a gapless
+2x2 grid **on the left 70% of the screen** (visible frames include the WSLg decoration;
+on a 2560x1600 desktop this is 896x558 at x = 0/896 and y = 242/800, touching
+edge-to-edge). On WSLg SDL ignores ffplay's own `-left`/`-top`, so an X11 helper moves the
+windows by title after they appear and keeps watching so a late WSLg re-centre does not
+undo the layout. Open the browser dashboard (`http://127.0.0.1:8000`) on the right 30%,
+optionally with F11 full-screen. Override the automatic grid with `--video-width`,
+`--video-height`, `--video-y` (one value or four comma-separated values) and
+`--video-x "x1,x2,x3,x4"`. All four players play audio by default; add `--mute` to mute
+all of them. Use `--player none` for a headless run with no WSLg dependency.
+
+The four-client dashboard slider covers **0.1–40 Mbit/s** (presets
+30/8/4/2/1/0.5/0.1); the control API accepts 0–40 Mbit/s (0 blocks the shared link).
 `streamwise-live run` passes the manifest segment count to the dashboard so the end of
 the video is not mistaken for a stall or a nonexistent next segment; standalone
 `streamwise-live web` accepts `--segment-count N` for the same purpose.
-`streamwise-live run` launches the four existing clients with `ffplay` video windows by
-default, plus the browser dashboard, and writes logs to `logs/live-<timestamp>/` (or
-`--log-dir`). The launcher queries the X11 screen size and automatically lays the four
-16:9 video frames out as a gapless 2x2 grid **on the left 70% of the screen** (visible
-frames include the WSLg decoration; on a 2560x1600 desktop this is 896x558 at x = 0/896
-and y = 242/800, touching edge-to-edge). On WSLg SDL ignores ffplay's own
-`-left`/`-top`, so an X11 helper moves the windows by title after they appear and keeps
-watching so a late WSLg re-centre does not undo the layout. Open the
-browser dashboard (`http://127.0.0.1:8000`) on the right 30%, optionally with F11
-full-screen. Override the automatic grid with `--video-width`, `--video-height`,
-`--video-y` (one value or four comma-separated values) and `--video-x "x1,x2,x3,x4"`.
-All four players play audio by default; add `--mute` to mute all of them. Use
-`--player none` for a headless run with no WSLg dependency.
 
-Open `http://127.0.0.1:8000` in a Windows browser on the right 30% and drag the
-slider (0.1–40 Mbit/s; presets 30/8/4/2/1/0.5/0.1). The page polls
-`/api/v1/state`; the control API (`POST /api/v1/rate {"mbps": 4.0}` on
-`127.0.0.1:9100`) is shared by the slider, the `rate` command and tests. Only the shared
-(`global`) link is live-controlled; the encoding, client playback model, ABR algorithms
-and log schemas are unchanged. The dashboard also lists all completed downloads per client: each numbered chip is a
-downloaded segment, coloured by quality level (legend: 240p 400k through 1080p 8M), and
-its hover tooltip shows sequence number, resolution and nominal bitrate. The segment
-currently being played has a pulsing gold ring (and a `▶ playing now` tooltip). A dashed chip
-after the completed ones marks the next/in-flight segment; when the live server reports
-an active `GET_SEGMENT` for that session, the dashed chip is tinted with the selected
-quality colour and its tooltip shows resolution/bitrate (otherwise it is neutral until
-the download completes). The live server exposes this via the control state's
-`in_flight` map keyed by server session ID. The
-dashboard's `buffer (live)` value is an estimate:
-the newest logged `buffer_after_s` minus playback time elapsed since that segment
-arrived (clamped at zero; zero/STALL while stalled), because clients log buffer only
-when a segment finishes downloading.
+#### Dashboard and control API
+
+Open `http://127.0.0.1:8000` in a Windows browser; the page polls `/api/v1/state` every
+500 ms. The control API (`POST /api/v1/rate {"mbps": 4.0}` on `127.0.0.1:9100`) is shared
+by the slider, the `rate` command and tests. Only the shared (`global`) link is
+live-controlled; the encoding, client playback model, ABR algorithms and log schemas are
+unchanged.
+
+- **Playback cards**: status, ABR name, playing resolution/level, nominal bitrate, stall
+  count and an estimated `buffer (live)` value: the newest logged `buffer_after_s` minus
+  playback time elapsed since that segment arrived (clamped at zero; zero/STALL while
+  stalled), because clients log buffer only when a segment finishes downloading.
+- **Downloaded segments**: each numbered chip is a completed segment, coloured by quality
+  level (legend: 240p 400k through 1080p 8M); its hover tooltip shows sequence number,
+  resolution and nominal bitrate. The segment currently being played has a pulsing gold
+  ring (and a `▶ playing now` tooltip). A dashed chip after the completed ones marks the
+  next/in-flight segment; when the live server reports an active `GET_SEGMENT` for that
+  session, the dashed chip is tinted with the selected quality colour and its tooltip
+  shows resolution/bitrate (otherwise it is neutral until the download completes). The
+  live server exposes this via the control state's `in_flight` map keyed by server
+  session ID.
+- **Shared link bandwidth chart**: configured setpoint (teal step line) vs. measured
+  aggregate throughput (orange line with a small dot per measured sample).
+- **ABR requested bitrate chart**: one step line per client colour showing the nominal
+  bitrate requested for each segment. **Every dot on the line is one segment decision**,
+  placed at the request time (x) and selected bitrate (y); the step line holds that
+  selection until the next decision. The dot is *not* measured throughput and does not
+  mean the segment finished downloading; the latest dot is simply the most recent
+  decision. The chart legend includes `dot = one segment decision`.
+
+#### Running the pieces separately
+
+```bash
+streamwise-live server --initial-mbps 30 --control-port 9100
+streamwise-live web --port 8000 --control-url http://127.0.0.1:9100
+streamwise-live rate 4
+streamwise-live status
+streamwise-live status --web-url http://127.0.0.1:8000
+```
 
 ## 6. Experiments and Report
 
@@ -348,9 +386,11 @@ during a bandwidth drop.
 | `ffplay not found on PATH` | The conda environment is not activated: `conda activate streamwise`. |
 | No player window | Check `echo $DISPLAY` (WSLg sets `:0`). Test the player alone: `ffplay -f lavfi -i testsrc`. Over SSH without X, use `--player none`. |
 | Audio errors or no sound | No audio device is available (e.g. remote session): use `--mute`. Under WSLg, PulseAudio is provided at `/mnt/wslg/PulseServer`. |
+| `streamwise-live` video window appears centred or jumps back | WSLg/SDL may centre new ffplay windows; the launcher's X11 helper moves the single video to the left half (and the four windows to the 2x2 grid) and keeps watching for recentering. Check `echo $DISPLAY`; see `layout.log` in the run's `--log-dir`, override with `--video-x/--video-y/--video-width/--video-height`, or use `--headless`. |
+| Single-video playback stalls after dragging the slider to 0 | Expected: 0 Mbit/s blocks the link; raise the slider above 0 and the client resumes. |
 | Player window closed early | The client logs a warning and continues headless; metrics are unaffected. |
 | Video shows artefacts after a switch | Check the media with `ffmpeg -v warning -i <seg-a.ts> ...`; segments made by `streamwise-media` decode cleanly when mixed (see `tests/test_media.py`). Re-segment media made by other tools. |
-| `address already in use` | Another server is on the port: `pgrep -af streamwise-server`, or pass `--port`. |
+| `address already in use` | Another server or live demo is on the port: `pgrep -af streamwise`, or pass `--port` (and `--web-port`/`--control-port` for `streamwise-live`). |
 | `connecting to ... timed out` / `ConnectionRefusedError` | The server is not running, or the host/port is wrong; check the firewall when crossing machines. |
 | `missing segment` / `size ... != manifest size` at server start | The media directory is incomplete or modified; re-run `streamwise-media segment`. |
 | `tshark: Couldn't run dumpcap ... Permission denied` | Add yourself to the `wireshark` group (see §1) and log in again. |

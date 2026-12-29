@@ -47,6 +47,7 @@ flowchart LR
 | Metrics | `streamwise.analysis.metrics` | Rebuffering, bitrate, switches, QoE |
 | Simulator | `streamwise.sim` | Trace-driven simulator, Q-learning training and evaluation (E-01) |
 | Experiments | `streamwise.experiments` | Scenario runner, traces, report and charts, encryption and window benchmarks |
+| Live demo | `streamwise.live` | Runtime bandwidth control API, live token-bucket shaper, single/four-client launcher and browser dashboard (`streamwise-live`) |
 
 ## 2. Media Preparation (V-01 to V-06)
 

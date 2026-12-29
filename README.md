@@ -11,7 +11,7 @@ StreamWise streams segmented video over a custom TCP protocol and plays it in re
 - **Q-learning ABR** (extension) — trained offline in a simulator that is validated against the real system; evaluated on held-out real 3G traces, where it halves the share of sessions that stall.
 - **Encryption** (extension) — optional end-to-end AES-256-GCM with an X25519 key exchange in the handshake and an optional pre-shared key; tampering, replay and wrong keys are detected.
 - **Sliding-window streaming** (extension) — segments fetched as chunks through a receiver-side sliding window over several connections; long streams keep playing through connection resets.
-- **Evaluation** — parallel scenario runner, bandwidth traces, QoE/PSNR report with charts, a Wireshark dissector, and a three-client live demo.
+- **Evaluation** — parallel scenario runner, bandwidth traces, QoE/PSNR report with charts, a Wireshark dissector, a three-client scripted demo, and the interactive `streamwise-live` demo (single video or four clients, browser dashboard, runtime bandwidth slider).
 
 ## Quick Start
 
@@ -40,6 +40,30 @@ streamwise-server --rate-mbps 4 --shaping-scope client --reset-after-s 15   # E-
 streamwise-client --name c3 --transport window --connections 2
 ```
 
+## Interactive Live Demo
+
+`streamwise-live` is the runtime-controlled demo with a live bandwidth slider; the static
+commands above are unchanged.
+
+```bash
+streamwise-live                        # single video, BBA-0, initial 8 Mbit/s, audio on
+streamwise-live throughput             # same demo with throughput ABR
+streamwise-live bba                    # alias for buffer; qlearning can also be written ql
+streamwise-live fixed:3 --mute         # fixed 720p, silent
+streamwise-live qlearning --headless   # no video window (browser dashboard only)
+streamwise-live run                    # four clients on a shared bottleneck link
+```
+
+The single-video demo starts a live server, one client and a dashboard at
+`http://127.0.0.1:8000`, places the ffplay window on the left half of the screen and
+expects the dashboard on the right half. Drag the **0–12 Mbit/s** slider (0 blocks the
+link) to change bandwidth live; the four-client `run` demo uses a **0.1–40 Mbit/s**
+slider. Audio is on by default in both modes (add `--mute` to silence). Logs go to
+`logs/live-single-<time>/` for single and `logs/live-<time>/` for `run`. See the
+[user manual](docs/user-manual.md#single-video-bandwidth-change-demo) for options,
+dashboard charts (including the ABR decision dots) and programmatic control
+(`streamwise-live rate/status`, `server`, `web`).
+
 ## Results at a Glance
 
 | Topic | Result | Details |
@@ -53,7 +77,7 @@ streamwise-client --name c3 --transport window --connections 2
 ## Documents
 
 - [Design document](docs/design.md): architecture, segment protocol, server and client internals, ABR algorithms, and metrics
-- [User manual](docs/user-manual.md): setup, usage, demo, experiments, Wireshark, and troubleshooting
+- [User manual](docs/user-manual.md): setup, usage, live demos, experiments, Wireshark, and troubleshooting
 - [Test report](docs/test-report.md): rebuffering and PSNR under different bandwidths
 - [Intelligent ABR](docs/intelligent-abr.md): Q-learning ABR, simulator, training and evaluation (extension E-01)
 - [Encryption](docs/encryption.md): AES-256-GCM handshake, record format, tests and cost (extension E-02)
@@ -71,13 +95,14 @@ src/streamwise/
   server/       TCP server, catalog, bandwidth shaping, transmission log (streamwise-server)
   client/       session, playback model, player, cache, sliding window, session log (streamwise-client)
   abr/          ABR interface, rule-based algorithms, Q-learning agent
+  live/         control API + live shaper, single/four-client launcher, browser dashboard (streamwise-live)
   analysis/     session metrics and QoE
   sim/          trace-driven simulator, Q-learning training and evaluation (streamwise-sim)
   experiments/  scenario runner, traces, report, encryption and window benchmarks (streamwise-experiment)
 experiments/    experiment configurations
 models/         trained Q-learning model
 traces/         bandwidth traces
-scripts/        live demo, packet capture, 3G trace download, Q-learning sweep
+scripts/        scripted static demos, packet capture, 3G trace download, Q-learning sweep
 tools/wireshark Wireshark dissector
 tests/          unit, end-to-end, encryption, sliding-window, and FFmpeg pipeline tests
 docs/           documentation
