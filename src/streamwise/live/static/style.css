@@ -206,6 +206,10 @@ input[type="range"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
+body.single .clients-grid { grid-template-columns: 1fr; }
+body.single .client-card { min-height: 100px; }
+body.single .client-card .c-res { font-size: 33px; }
+body.single .download-row { grid-template-columns: 116px minmax(0, 1fr); }
 
 .client-card {
   background: var(--card);

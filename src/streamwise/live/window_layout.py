@@ -167,6 +167,37 @@ def left_half_layout(
     return width, height, [x1, x2, x1, x2], [y1, y1, y2, y2]
 
 
+def left_video_layout(
+    screen_width: int,
+    screen_height: int,
+    *,
+    frame_width: int | None = None,
+    frame_height: int | None = None,
+    compensate_wslg: bool | None = None,
+    left_fraction: float = 0.5,
+) -> tuple[int, int, int, int]:
+    """Auto layout for a single video on the left part of the screen.
+
+    Defaults to the left half (16:9 preserved), leaving the right half for the
+    dashboard.  Returns ``(visible_width, visible_height, x, y)``.
+    """
+    if not 0.1 <= left_fraction <= 1.0:
+        raise ValueError("left_fraction must be between 0.1 and 1.0")
+    comp = is_wslg() if compensate_wslg is None else compensate_wslg
+    deco_w = WSLG_DECORATION_WIDTH if comp else 0
+    deco_h = WSLG_DECORATION_HEIGHT if comp else 0
+    left_w = max(320, round(screen_width * left_fraction))
+    width = left_w if frame_width is None else max(120, min(frame_width, left_w))
+    if frame_height is None:
+        content_w = max(1, width - deco_w)
+        height = round(content_w * 9 / 16) + deco_h
+    else:
+        height = max(120, frame_height)
+    x = max(0, (left_w - width) // 2)
+    y = max(0, (screen_height - height) // 2)
+    return width, height, x, y
+
+
 def _window_title(lib: ctypes.CDLL, dpy: int, win: int) -> str:
     name_ptr = ctypes.c_char_p()
     if lib.XFetchName(dpy, win, ctypes.byref(name_ptr)):
@@ -272,14 +303,20 @@ def place_windows(
     stop_event: threading.Event | None = None,
     report: Callable[[str], None] | None = None,
     compensate_wslg: bool | None = None,
+    watch: bool = False,
 ) -> bool:
     """Move matching windows into place; return True once all have been placed.
 
-    Safe to call from a background thread.  It opens its own X11 display connection.
+    With ``watch=True`` (requires ``stop_event``) keep polling after placement and
+    move the windows back if the window manager re-centres them (WSLg/SDL does this
+    asynchronously when the first video frame arrives).  Safe to call from a
+    background thread.  It opens its own X11 display connection.
     """
     targets = list(specs)
     if not targets:
         return True
+    if watch and stop_event is None:
+        raise ValueError("watch=True requires stop_event")
     x11 = _load_x11()
     if x11 is None:
         if report:
@@ -295,8 +332,12 @@ def place_windows(
     dx, dy = (WSLG_OFFSET_X, WSLG_OFFSET_Y) if comp else (0, 0)
     dw, dh = (WSLG_DECORATION_WIDTH, WSLG_DECORATION_HEIGHT) if comp else (0, 0)
     placed: dict[str, bool] = {spec.title: False for spec in targets}
+    stable: dict[str, int] = {spec.title: 0 for spec in targets}
+    stable_needed = 8  # keep checking ~2 s so an async WM recenter cannot undo us
     try:
-        for attempt in range(max(1, repeat)):
+        attempt = 0
+        while watch or attempt < max(1, repeat):
+            attempt += 1
             if stop_event is not None and stop_event.is_set():
                 return all(placed.values())
             windows = _collect(x11.lib, dpy, root)
@@ -306,6 +347,7 @@ def place_windows(
                     win for win, name in titles.items() if spec.title.lower() in name.lower()
                 ]
                 if not matches:
+                    stable[spec.title] = 0
                     continue
                 client = matches[-1]
                 frame = _parent(x11.lib, dpy, client)
@@ -313,7 +355,7 @@ def place_windows(
                     frame = client
                 geom = _absolute_geometry(x11.lib, dpy, root, frame)
                 wanted_frame = (spec.x, spec.y, spec.width, spec.height)
-                if geom != wanted_frame or not placed[spec.title]:
+                if geom != wanted_frame:
                     x11.lib.XMoveResizeWindow(
                         dpy,
                         frame,
@@ -324,12 +366,22 @@ def place_windows(
                     )
                     x11.lib.XFlush(dpy)
                     placed[spec.title] = True
+                    stable[spec.title] = 0
                     if report:
                         report(
                             f"placed {spec.title!r} at {spec.x},{spec.y} "
                             f"{spec.width}x{spec.height} (was {geom})"
                         )
-            if all(placed.values()) and attempt >= 2:
+                elif not placed[spec.title]:
+                    placed[spec.title] = True
+                    stable[spec.title] = 0
+                else:
+                    stable[spec.title] += 1
+            if (
+                not watch
+                and all(placed.values())
+                and all(v >= stable_needed for v in stable.values())
+            ):
                 return True
             time.sleep(interval)
         return all(placed.values())

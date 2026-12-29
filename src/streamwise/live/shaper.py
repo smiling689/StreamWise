@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 
 from streamwise.live.trace import LiveBandwidthTrace
 
@@ -77,8 +78,12 @@ class LiveTokenBucket:
                 if self._trace.version != version:
                     # A rate change raced with clearing the event; recompute immediately.
                     continue
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._wake.wait(), timeout=max(0.0, delay))
+                if math.isinf(delay):
+                    # Zero link rate: sleep until a rate change wakes the bucket.
+                    await self._wake.wait()
+                else:
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(self._wake.wait(), timeout=max(0.0, delay))
 
 
 class LiveShaperFactory:

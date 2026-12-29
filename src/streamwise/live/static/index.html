@@ -9,8 +9,8 @@
 <body>
   <header class="topbar">
     <div>
-      <div class="eyebrow">CS3953 · StreamWise · live demo</div>
-      <h1>Shared bottleneck link <span>interactive bandwidth control</span></h1>
+      <div class="eyebrow" id="eyebrow">CS3953 · StreamWise · live demo</div>
+      <h1 id="pageTitle">Shared bottleneck link <span>interactive bandwidth control</span></h1>
     </div>
     <div class="header-right">
       <div id="conn" class="pill pill-wait">connecting…</div>
@@ -22,26 +22,26 @@
     <section class="panel control-panel">
       <div class="rate-readout">
         <div>
-          <div class="label" title="Total shared bottleneck rate for all 4 clients">configured shared link rate</div>
+          <div class="label" id="rateLabel" title="Total shared bottleneck rate for all 4 clients">configured shared link rate</div>
           <div class="big-number"><span id="configured">30.0</span><small>Mbit/s</small></div>
         </div>
         <div class="divider"></div>
         <div>
-          <div class="label" title="All 4 clients combined">measured aggregate throughput</div>
+          <div class="label" id="measuredLabel" title="All 4 clients combined">measured aggregate throughput</div>
           <div class="big-number measured"><span id="measured">0.0</span><small>Mbit/s</small></div>
         </div>
       </div>
       <div class="slider-wrap">
         <div class="slider-head">
-          <label for="rate">drag to shape the shared link</label>
+          <label for="rate" id="sliderLabel">drag to shape the shared link</label>
           <span id="sliderValue">30.0 Mbit/s</span>
         </div>
         <input id="rate" type="range" min="0.1" max="40" step="0.1" value="30">
-        <div class="slider-scale">
+        <div class="slider-scale" id="sliderScale">
           <span>0.1</span><span>10</span><span>20</span><span>30</span><span>40</span>
         </div>
       </div>
-      <div class="presets">
+      <div class="presets" id="presets">
         <button type="button" data-rate="30">30 Mbps</button>
         <button type="button" data-rate="8">8</button>
         <button type="button" data-rate="4">4</button>
@@ -55,8 +55,8 @@
 
     <section class="clients-section">
       <div class="section-head">
-        <h2>Clients</h2>
-        <span>playback status · same shared link</span>
+        <h2 id="clientsHeading">Clients</h2>
+        <span id="clientsHint">playback status · same shared link</span>
       </div>
       <div id="clients" class="clients-grid"></div>
     </section>
@@ -76,8 +76,8 @@
       <article class="panel chart-card">
         <div class="chart-head">
           <div>
-            <h2>Shared link bandwidth</h2>
-            <p>configured setpoint vs. measured aggregate throughput</p>
+            <h2 id="bwTitle">Shared link bandwidth</h2>
+            <p id="bwSubtitle">configured setpoint vs. measured aggregate throughput</p>
           </div>
           <div class="legend">
             <span><i class="line teal"></i>configured</span>

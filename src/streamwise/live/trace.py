@@ -141,6 +141,12 @@ class LiveBandwidthTrace:
         while True:
             rate = rates[i] / 8.0
             end = times[i + 1] if i + 1 < len(times) else math.inf
+            if rate <= 0:
+                if math.isinf(end):
+                    return math.inf
+                t = end
+                i += 1
+                continue
             capacity = rate * (end - t)
             if capacity >= remaining:
                 return t + remaining / rate - t0
@@ -153,7 +159,7 @@ def _validate_rate(mbps: float) -> float:
     try:
         rate = float(mbps)
     except (TypeError, ValueError) as exc:
-        raise ValueError("rate must be a finite positive number (Mbit/s)") from exc
-    if not math.isfinite(rate) or rate <= 0:
-        raise ValueError("rate must be a finite positive number (Mbit/s)")
+        raise ValueError("rate must be a finite non-negative number (Mbit/s)") from exc
+    if not math.isfinite(rate) or rate < 0:
+        raise ValueError("rate must be a finite non-negative number (Mbit/s)")
     return rate

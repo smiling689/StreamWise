@@ -30,7 +30,7 @@ from streamwise.live.trace import LiveBandwidthTrace
 
 log = logging.getLogger(__name__)
 
-MIN_RATE_MBPS = 0.1
+MIN_RATE_MBPS = 0.0
 MAX_RATE_MBPS = 40.0
 API_VERSION = 1
 MAX_REQUEST_BODY = 4096
@@ -49,7 +49,7 @@ def validate_rate(mbps: Any) -> float:
     except (TypeError, ValueError) as exc:
         raise ValueError("rate must be a number (Mbit/s)") from exc
     if not math.isfinite(rate) or not MIN_RATE_MBPS <= rate <= MAX_RATE_MBPS:
-        raise ValueError(f"rate must be between {MIN_RATE_MBPS} and {MAX_RATE_MBPS:g} Mbit/s")
+        raise ValueError(f"rate must be between {MIN_RATE_MBPS:g} and {MAX_RATE_MBPS:g} Mbit/s")
     return rate
 
 

@@ -219,6 +219,47 @@ streamwise-live status
 streamwise-live status --web-url http://127.0.0.1:8000
 ```
 
+### Single-video bandwidth-change demo
+
+For showing one video adapting while bandwidth changes, use the dedicated `single`
+subcommand (the four-client `run` command above remains available):
+
+```bash
+# Shortest forms: no subcommand needed, just the ABR name (default: buffer/BBA-0)
+streamwise-live                    # single video, BBA-0
+streamwise-live throughput         # single video with throughput ABR
+streamwise-live bba                # alias for buffer (BBA-0)
+streamwise-live fixed:3 --mute     # fixed 720p, silent
+streamwise-live --mute             # default BBA-0, silent
+streamwise-live qlearning          # Q-learning ABR
+
+# Explicit subcommand and positional ABR also work
+streamwise-live single
+streamwise-live single throughput
+streamwise-live single --abr qlearning --segments 18
+
+# Headless (no WSLg video window), useful for CI or browser-only display
+streamwise-live single --headless
+streamwise-live throughput --no-video
+```
+
+Aliases: `bba`/`bba-0` → `buffer`, `ql`/`q-learn`/`q_learning` → `qlearning`.
+Advanced options such as `--initial-mbps`, `--segments`, `--log-dir`, ports and
+`--video-width/height/x/y` remain available when needed.
+
+This starts one live server, one client and a single-video dashboard. The ffplay
+window is placed automatically on the left half of the screen (16:9 preserved, WSLg
+decoration compensated) and kept there if SDL/WSLg tries to re-centre it; the browser
+dashboard is intended for the right half (`http://127.0.0.1:8000`, with a single large
+playback card, live buffer/stall indicators, downloaded-segment strip, bandwidth chart
+and ABR bitrate history). The initial link rate defaults to 8 Mbit/s (`--initial-mbps`,
+allowed range 0.1–12).
+Sound is on by default; add `--mute` to silence it.
+Override placement with `--video-width`, `--video-height`, `--video-x`, `--video-y`.
+The single-video slider controls the dynamic link in the 0–12 Mbit/s range (presets
+12/8/4/2/1/0.5/0; 0 means a fully blocked link until the slider is raised again), and
+`streamwise-live rate/status` keep working against the same control API.
+
 `streamwise-live run` passes the manifest segment count to the dashboard so the end of
 the video is not mistaken for a stall or a nonexistent next segment; standalone
 `streamwise-live web` accepts `--segment-count N` for the same purpose.
@@ -228,12 +269,13 @@ default, plus the browser dashboard, and writes logs to `logs/live-<timestamp>/`
 16:9 video frames out as a gapless 2x2 grid **on the left 70% of the screen** (visible
 frames include the WSLg decoration; on a 2560x1600 desktop this is 896x558 at x = 0/896
 and y = 242/800, touching edge-to-edge). On WSLg SDL ignores ffplay's own
-`-left`/`-top`, so an X11 helper moves the windows by title after they appear. Open the
+`-left`/`-top`, so an X11 helper moves the windows by title after they appear and keeps
+watching so a late WSLg re-centre does not undo the layout. Open the
 browser dashboard (`http://127.0.0.1:8000`) on the right 30%, optionally with F11
 full-screen. Override the automatic grid with `--video-width`, `--video-height`,
 `--video-y` (one value or four comma-separated values) and `--video-x "x1,x2,x3,x4"`.
-All four players are muted unless `--sound` is given (which enables audio on the
-throughput client only). Use `--player none` for a headless run with no WSLg dependency.
+All four players play audio by default; add `--mute` to mute all of them. Use
+`--player none` for a headless run with no WSLg dependency.
 
 Open `http://127.0.0.1:8000` in a Windows browser on the right 30% and drag the
 slider (0.1–40 Mbit/s; presets 30/8/4/2/1/0.5/0.1). The page polls

@@ -18,13 +18,19 @@
   ];
   const QUALITY_BY_LEVEL = new Map(QUALITY_STYLES.map((q) => [q.level, q]));
   const DEFAULT_QUALITY = { bg: "#9AA7B0", fg: "#ffffff" };
-  const SLIDER_MAX = 40;
+  const MULTI_SLIDER_MIN = 0.1;
+  const MULTI_SLIDER_MAX = 40;
+  const SINGLE_SLIDER_MIN = 0;
+  const SINGLE_SLIDER_MAX = 12;
   const BITRATE_TICKS = [400, 800, 1200, 2500, 5000, 8000];
   const BITRATE_LABELS = ["240p 400k", "360p 800k", "480p 1.2M", "720p 2.5M", "1080p 5M", "1080p 8M"];
   const SEGMENT_S = 5.0;
 
   const state = {
     last: null,
+    singleMode: null,
+    sliderMin: MULTI_SLIDER_MIN,
+    sliderMax: MULTI_SLIDER_MAX,
     colors: {},
     sliderHeld: false,
     suppressSliderUntil: 0,
@@ -44,6 +50,8 @@
   const bitrateLegendEl = $("bitrateLegend");
   const qualityLegendEl = $("qualityLegend");
   const downloadRowsEl = $("downloadRows");
+  const sliderScaleEl = $("sliderScale");
+  const presetsEl = $("presets");
 
   function escapeHtml(value) {
     return String(value)
@@ -513,8 +521,65 @@
     return status || "waiting";
   }
 
+  function renderSliderControls(isSingle) {
+    state.sliderMin = isSingle ? SINGLE_SLIDER_MIN : MULTI_SLIDER_MIN;
+    state.sliderMax = isSingle ? SINGLE_SLIDER_MAX : MULTI_SLIDER_MAX;
+    rateSlider.min = String(state.sliderMin);
+    rateSlider.max = String(state.sliderMax);
+    const scale = isSingle ? ["0", "3", "6", "9", "12"] : ["0.1", "10", "20", "30", "40"];
+    sliderScaleEl.innerHTML = scale.map((v) => `<span>${v}</span>`).join("");
+    const rates = isSingle ? [12, 8, 4, 2, 1, 0.5, 0] : [30, 8, 4, 2, 1, 0.5, 0.1];
+    presetsEl.innerHTML = rates
+      .map(
+        (r, i) =>
+          `<button type="button" data-rate="${r}">${i === 0 ? `${r} Mbps` : r}</button>`
+      )
+      .join("");
+    const value = Number(rateSlider.value);
+    if (value > state.sliderMax) rateSlider.value = String(state.sliderMax);
+    if (value < state.sliderMin) rateSlider.value = String(state.sliderMin);
+  }
+
+  function applyMode(single) {
+    const isSingle = Boolean(single);
+    if (state.singleMode === isSingle) return;
+    state.singleMode = isSingle;
+    document.body.classList.toggle("single", isSingle);
+    renderSliderControls(isSingle);
+    if (isSingle) {
+      document.title = "StreamWise Single";
+      $("eyebrow").textContent = "CS3953 · StreamWise · single-video demo";
+      $("pageTitle").innerHTML =
+        "Single video <span>adaptive bitrate under bandwidth changes</span>";
+      $("rateLabel").textContent = "configured link rate";
+      $("rateLabel").title = "Single-video link rate (0–12 Mbit/s)";
+      $("sliderLabel").textContent = "drag to shape the link";
+      $("measuredLabel").textContent = "measured throughput";
+      $("measuredLabel").title = "Measured throughput of the stream";
+      $("clientsHeading").textContent = "Playback";
+      $("clientsHint").textContent = "one ABR policy · drag the slider to change bandwidth";
+      $("bwTitle").textContent = "Bandwidth";
+      $("bwSubtitle").textContent = "configured setpoint vs. measured throughput";
+    } else {
+      document.title = "StreamWise Live";
+      $("eyebrow").textContent = "CS3953 · StreamWise · live demo";
+      $("pageTitle").innerHTML =
+        "Shared bottleneck link <span>interactive bandwidth control</span>";
+      $("rateLabel").textContent = "configured shared link rate";
+      $("rateLabel").title = "Total shared bottleneck rate for all 4 clients";
+      $("sliderLabel").textContent = "drag to shape the shared link";
+      $("measuredLabel").textContent = "measured aggregate throughput";
+      $("measuredLabel").title = "All 4 clients combined";
+      $("clientsHeading").textContent = "Clients";
+      $("clientsHint").textContent = "playback status · same shared link";
+      $("bwTitle").textContent = "Shared link bandwidth";
+      $("bwSubtitle").textContent = "configured setpoint vs. measured aggregate throughput";
+    }
+  }
+
   function render(data) {
     state.last = data;
+    applyMode(data.single);
     const configured = Number(data.configured_mbps || 0);
     const measured = Number(data.measured_mbps || 0);
     configuredEl.textContent = configured.toFixed(1);
@@ -522,9 +587,11 @@
     elapsedEl.textContent = `t = ${Number(data.elapsed_s || 0).toFixed(1)} s`;
 
     // Update slider value unless the user is dragging it.
-    if (Number(rateSlider.max) !== SLIDER_MAX) rateSlider.max = String(SLIDER_MAX);
     if (!state.sliderHeld && Date.now() > state.suppressSliderUntil) {
-      if (Math.abs(Number(rateSlider.value) - configured) > 0.05) rateSlider.value = String(configured);
+      const clamped = Math.min(state.sliderMax, Math.max(state.sliderMin, configured));
+      if (Math.abs(Number(rateSlider.value) - clamped) > 0.05) {
+        rateSlider.value = String(clamped);
+      }
     }
     sliderValueEl.textContent = `${Number(rateSlider.value).toFixed(1)} Mbit/s`;
 
@@ -595,15 +662,15 @@
     sendRate(rateSlider.value, true);
   });
 
-  document.querySelectorAll(".presets button").forEach((button) => {
-    button.addEventListener("click", () => {
-      const value = button.dataset.rate;
-      rateSlider.value = value;
-      sliderValueEl.textContent = `${Number(value).toFixed(1)} Mbit/s`;
-      configuredEl.textContent = Number(value).toFixed(1);
-      state.suppressSliderUntil = Date.now() + 900;
-      sendRate(value, true);
-    });
+  presetsEl.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-rate]");
+    if (!button) return;
+    const value = button.dataset.rate;
+    rateSlider.value = value;
+    sliderValueEl.textContent = `${Number(value).toFixed(1)} Mbit/s`;
+    configuredEl.textContent = Number(value).toFixed(1);
+    state.suppressSliderUntil = Date.now() + 900;
+    sendRate(value, true);
   });
 
   window.addEventListener("resize", () => {

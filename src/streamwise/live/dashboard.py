@@ -42,6 +42,7 @@ class DashboardConfig:
     server_db: Path | None
     clients: tuple[ClientSource, ...] = ()
     segment_count: int | None = None
+    single: bool = False
 
 
 def parse_client_source(value: str) -> ClientSource:
@@ -392,6 +393,7 @@ def build_state(config: DashboardConfig) -> dict[str, Any]:
         "measured_series": series,
         "clients": clients,
         "client_order": [source.label for source in config.clients],
+        "single": config.single,
     }
 
 

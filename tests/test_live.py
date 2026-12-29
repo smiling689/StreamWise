@@ -26,11 +26,22 @@ from streamwise.live.dashboard import (
     measured_series,
     start_dashboard_server,
 )
-from streamwise.live.launcher import _parse_video_x, _parse_video_y, build_parser
+from streamwise.live.launcher import (
+    _normalize_abr,
+    _parse_video_x,
+    _parse_video_y,
+    _preprocess_argv,
+    build_parser,
+)
 from streamwise.live.server import LiveStreamServer
 from streamwise.live.shaper import LiveShaperFactory, LiveTokenBucket
 from streamwise.live.trace import LiveBandwidthTrace
-from streamwise.live.window_layout import left_half_layout
+from streamwise.live.window_layout import (
+    WindowSpec,
+    left_half_layout,
+    left_video_layout,
+    place_windows,
+)
 from streamwise.server.app import ServerConfig
 from streamwise.server.catalog import MediaCatalog
 from streamwise.server.shaping import MBPS, BandwidthTrace, ShapingConfig
@@ -40,6 +51,9 @@ from streamwise.server.txlog import TransmissionLog
 def test_live_run_parser_defaults_to_four_video_windows() -> None:
     args = build_parser().parse_args(["run"])
     assert args.player == "ffplay"
+    assert args.mute is False  # audio on by default for all four videos
+    assert args.initial_mbps == 30.0
+    assert build_parser().parse_args(["run", "--mute"]).mute is True
     assert (args.video_width, args.video_height, args.video_x, args.video_y) == (
         None,
         None,
@@ -54,6 +68,55 @@ def test_live_run_parser_defaults_to_four_video_windows() -> None:
         _parse_video_x("10,480,950")
     with pytest.raises(ValueError):
         _parse_video_x("-1,480,950,1420")
+
+
+def test_single_demo_parser_and_left_video_layout() -> None:
+    args = build_parser().parse_args(["single", "--abr", "qlearning"])
+    assert args.command == "single"
+    assert args.abr == "qlearning"
+    assert args.player == "ffplay"
+    assert args.mute is False
+    assert args.initial_mbps == 8.0
+    pos = build_parser().parse_args(["single", "throughput"])
+    assert pos.abr_name == "throughput"
+    headless = build_parser().parse_args(["single", "--headless"])
+    assert headless.headless is True
+    assert build_parser().parse_args(["single", "--mute", "--player", "none"]).mute is True
+    assert _normalize_abr("bba") == "buffer"
+    assert _normalize_abr("bba-0") == "buffer"
+    assert _normalize_abr("ql") == "qlearning"
+    assert _normalize_abr("fixed:3") == "fixed:3"
+    assert _normalize_abr("throughput:window=5,safety=0.9") == "throughput:window=5,safety=0.9"
+    assert _preprocess_argv([]) == ["single"]
+    assert _preprocess_argv(["qlearning", "--mute"]) == ["single", "qlearning", "--mute"]
+    assert _preprocess_argv(["fixed:3"]) == ["single", "fixed:3"]
+    assert _preprocess_argv(["--mute"]) == ["single", "--mute"]
+    assert _preprocess_argv(["--headless", "--port", "9001"]) == [
+        "single",
+        "--headless",
+        "--port",
+        "9001",
+    ]
+    assert _preprocess_argv(["run", "--segments", "2"]) == ["run", "--segments", "2"]
+    assert _preprocess_argv(["--help"]) == ["--help"]
+
+    width, height, x, y = left_video_layout(2560, 1600, compensate_wslg=True)
+    assert width == 1280  # left half of the screen
+    assert height == 774  # content_w=1204 -> 677 + 97 WSLg decoration
+    assert x == 0
+    assert y == (1600 - height) // 2
+    w2, h2, x2, y2 = left_video_layout(
+        2560, 1600, frame_width=1000, frame_height=600, compensate_wslg=True
+    )
+    assert (w2, h2) == (1000, 600)
+    assert x2 == (1280 - 1000) // 2
+    assert y2 == (1600 - 600) // 2
+
+
+def test_place_windows_watch_requires_stop_event() -> None:
+    spec = WindowSpec("StreamWise - single", 0, 0, 100, 100)
+    with pytest.raises(ValueError, match="stop_event"):
+        place_windows([spec], watch=True)
 
 
 def test_left_half_layout_is_2x2_grid() -> None:
@@ -145,7 +208,7 @@ def test_apply_in_flight_exposes_downloading_quality() -> None:
 def test_live_trace_validation_and_past_change() -> None:
     now = [0.0]
     trace = LiveBandwidthTrace(8.0, clock=lambda: now[0])
-    for bad in (0, -1, float("nan"), float("inf"), "bad"):
+    for bad in (-1, -0.1, float("nan"), float("inf"), "bad"):
         with pytest.raises(ValueError):
             trace.set_rate(bad)
 
@@ -157,6 +220,29 @@ def test_live_trace_validation_and_past_change() -> None:
     trace.set_rate(3.0, at=5.0)
     assert trace.history() == [(0.0, 8.0), (5.0, 3.0)]
     assert trace.rate_at(5.0) == 3 * MBPS
+
+    # Zero is allowed: the link is blocked, and time_to_send is infinite until raised.
+    now[0] = 6.0
+    trace.set_rate(0.0)
+    assert trace.current_mbps() == 0.0
+    assert trace.bytes_between(6.0, 16.0) == 0.0
+    assert trace.time_to_send(6.0, 1000) == float("inf")
+    now[0] = 7.0
+    trace.set_rate(2.0)
+    assert trace.time_to_send(7.0, 1000) == pytest.approx(1000 / (2 * MBPS / 8))
+
+
+async def test_live_bucket_waits_at_zero_rate_and_wakes_on_increase() -> None:
+    trace = LiveBandwidthTrace(4.0)
+    shaper = LiveShaperFactory(trace, 4 * 1024)
+    shaper.set_rate(0.0)
+    task = asyncio.create_task(shaper.bucket.consume(24 * 1024))
+    await asyncio.sleep(0.1)
+    assert not task.done()
+    started = time.monotonic()
+    shaper.set_rate(100.0)
+    await asyncio.wait_for(task, timeout=1.0)
+    assert time.monotonic() - started < 0.8
 
 
 async def test_live_bucket_wakes_when_rate_increases() -> None:
@@ -201,8 +287,12 @@ async def test_control_api_round_trip() -> None:
         assert changed["configured_mbps"] == 4.0
         assert len(changed["rate_history"]) == 2
         assert trace.current_mbps() == 4.0
+        # Zero blocks the link (used by the single-video 0–12 Mbit/s slider).
+        zero = await asyncio.to_thread(send_rate, server.url, 0.0)
+        assert zero["configured_mbps"] == 0.0
+        assert trace.current_mbps() == 0.0
         with pytest.raises(ValueError):
-            send_rate(server.url, 0.0)
+            send_rate(server.url, -0.1)
         with pytest.raises(ValueError):
             send_rate(server.url, 40.1)
 
@@ -454,12 +544,14 @@ async def test_dashboard_http_round_trip(tmp_path: Path) -> None:
         control_url=control.url,
         server_db=None,
         clients=(ClientSource("throughput", client_db),),
+        single=True,
     )
     web = start_dashboard_server(config, "127.0.0.1", 0)
     try:
         state = await asyncio.to_thread(fetch_state, web.url)
         assert state["ok"] is True
         assert state["configured_mbps"] == 30.0
+        assert state["single"] is True
         assert state["clients"]["throughput"]["label"] == "throughput"
         assert state["client_order"] == ["throughput"]
         downloaded = state["clients"]["throughput"]["downloaded"]
