@@ -409,6 +409,14 @@ body.single .download-row { grid-template-columns: 116px minmax(0, 1fr); }
   height: 3px;
   border-radius: 2px;
 }
+.legend i.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  margin: 0 2px;
+}
 .line.teal { background: var(--teal); }
 .line.orange { background: var(--orange); }
 

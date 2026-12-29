@@ -372,11 +372,11 @@
       ctx.lineWidth = 2.1;
       ctx.lineJoin = "round";
       ctx.stroke();
-      const last = history[history.length - 1];
-      if (elapsed >= last.t - 0.5) {
+      // One dot per segment request = the ABR decision made at that time.
+      ctx.fillStyle = color;
+      for (const p of history) {
         ctx.beginPath();
-        ctx.arc(xToPixel(last.t), yToPixel(last.mbps), 3, 0, Math.PI * 2);
-        ctx.fillStyle = color;
+        ctx.arc(xToPixel(p.t), yToPixel(p.mbps), 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -424,6 +424,9 @@
       legendParts.push(`<span><i class="line" style="background:${color}"></i>${escapeHtml(label)}</span>`);
     }
     clientsEl.innerHTML = html || `<div class="panel" style="padding:16px;color:#6a7884">waiting for clients…</div>`;
+    if (legendParts.length) {
+      legendParts.push(`<span><i class="dot"></i>dot = one segment decision</span>`);
+    }
     bitrateLegendEl.innerHTML = legendParts.join("");
   }
 
