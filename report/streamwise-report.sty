@@ -1,0 +1,186 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{streamwise-report}[2026/12/30 StreamWise CS3953 Technical Report Style]
+
+% ==================== Core Packages ====================
+\RequirePackage[UTF8, heading=true]{ctex}
+\RequirePackage[a4paper, top=2.1cm, bottom=2.0cm, left=2.0cm, right=2.0cm, headheight=14pt, headsep=10pt, footskip=20pt]{geometry}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{colortbl}
+\RequirePackage{tabularx}
+\RequirePackage{multirow}
+\RequirePackage{array}
+\RequirePackage{enumitem}
+\RequirePackage{amsmath, amssymb}
+\RequirePackage{caption}
+\RequirePackage{subcaption}
+\RequirePackage{float}
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage{listings}
+\RequirePackage{tikz}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{hyperref}
+\RequirePackage{lastpage}
+
+\usetikzlibrary{positioning, shapes.geometric, arrows.meta, calc}
+
+% ==================== Color System (Synced with StreamWise v2 Poster) ====================
+\definecolor{SWInk}{HTML}{17202B}      % Primary dark slate text
+\definecolor{SWSoft}{HTML}{526070}     % Muted secondary text
+\definecolor{SWLine}{HTML}{C9D1DA}     % Subtle divider / hairline
+\definecolor{SWPanel}{HTML}{F1F4F8}    % Soft cool tint panel
+\definecolor{SWCodeBg}{HTML}{F7F9FC}   % Code background
+\definecolor{SWThr}{HTML}{2563D9}      % Cobalt blue (Throughput / primary link)
+\definecolor{SWBba}{HTML}{12A594}      % Teal (BBA-0 / signature accent)
+\definecolor{SWQl}{HTML}{D97706}       % Amber (Q-learning / warm highlight)
+\definecolor{SWStall}{HTML}{E0353B}    % Alert red (Stall / warning)
+\definecolor{SWFix}{HTML}{8A94A1}      % Neutral gray (Fixed baseline)
+
+% ==================== Typography ====================
+\setmainfont{Bitstream Charter}
+\setsansfont{Liberation Sans}
+\setmonofont[Scale=0.86]{Noto Sans Mono}
+\setCJKmainfont[BoldFont={Noto Serif CJK SC Bold}, AutoFakeSlant=0.18]{Noto Serif CJK SC}
+\setCJKsansfont[BoldFont={Noto Sans CJK SC Bold}]{Noto Sans CJK SC}
+\setCJKmonofont[Scale=0.86]{Noto Sans Mono CJK SC}
+
+\color{SWInk}
+\linespread{1.32}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\setlist{nosep, leftmargin=1.4em, itemsep=2pt, topsep=2pt}
+
+% ==================== Hyperref ====================
+\hypersetup{
+  colorlinks=true,
+  linkcolor=SWInk,
+  citecolor=SWBba,
+  urlcolor=SWThr,
+  pdfborder={0 0 0}
+}
+
+% ==================== Running Header & Footer ====================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\color{SWSoft} StreamWise}
+\fancyfoot[C]{\sffamily\footnotesize\color{SWSoft} \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{SWLine}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+% ==================== Section Headings ====================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{SWInk}}
+  {\textcolor{SWBba}{\thesection}\hspace{0.55em}}
+  {0pt}
+  {}
+  [\vspace{2.5pt}{\color{SWLine}\titlerule[0.6pt]}]
+
+\titleformat{\subsection}
+  {\sffamily\normalsize\bfseries\color{SWInk}}
+  {\textcolor{SWThr}{\thesubsection}\hspace{0.45em}}
+  {0pt}
+  {}
+
+\titleformat{\subsubsection}
+  {\sffamily\small\bfseries\color{SWSoft}}
+  {\thesubsubsection\hspace{0.4em}}
+  {0pt}
+  {}
+
+\titlespacing*{\section}{0pt}{13pt}{6pt}
+\titlespacing*{\subsection}{0pt}{9pt}{3.5pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
+
+% ==================== Captions ====================
+\captionsetup{
+  font={small, sf, color=SWSoft},
+  labelfont={bf, color=SWInk},
+  labelsep=quad,
+  skip=5pt
+}
+
+% ==================== Tables ====================
+\renewcommand{\arraystretch}{1.22}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcommand{\swthead}[1]{\sffamily\footnotesize\bfseries\color{SWInk} #1}
+\newcommand{\swheadl}[1]{\multicolumn{1}{@{}l}{\swthead{#1}}}
+\newcommand{\swheadc}[1]{\multicolumn{1}{c}{\swthead{#1}}}
+\newcommand{\swheadm}[1]{\multicolumn{1}{l}{\swthead{#1}}}
+\newcommand{\swrowhead}{\rowcolor{SWPanel}}
+
+% ==================== Callout Boxes ====================
+\newtcolorbox{keyfinding}[1][核心结论]{
+  enhanced,
+  breakable,
+  colback=SWPanel,
+  colframe=SWPanel,
+  borderline west={2.5pt}{0pt}{SWBba},
+  arc=2pt,
+  left=10pt, right=10pt, top=6pt, bottom=6pt,
+  before skip=6pt, after skip=6pt,
+  fonttitle=\sffamily\small\bfseries\color{SWBba},
+  title={#1},
+  attach title to upper={\hspace{0.6em}\color{SWInk}},
+  fontupper=\small
+}
+
+\newtcolorbox{designnote}[1][设计要点]{
+  enhanced,
+  breakable,
+  colback=SWCodeBg,
+  colframe=SWLine,
+  boxrule=0.4pt,
+  borderline west={2.5pt}{0pt}{SWThr},
+  arc=2pt,
+  left=10pt, right=10pt, top=6pt, bottom=6pt,
+  before skip=6pt, after skip=6pt,
+  fonttitle=\sffamily\small\bfseries\color{SWThr},
+  title={#1},
+  attach title to upper={\hspace{0.6em}\color{SWInk}},
+  fontupper=\small
+}
+
+% ==================== Code Listings ====================
+\renewcommand{\lstlistingname}{代码}
+\lstset{
+  basicstyle=\ttfamily\footnotesize\color{SWInk},
+  backgroundcolor=\color{SWCodeBg},
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{SWLine},
+  numbers=left,
+  numberstyle=\sffamily\tiny\color{SWFix},
+  numbersep=8pt,
+  xleftmargin=1.6em,
+  framexleftmargin=1.2em,
+  aboveskip=6pt,
+  belowskip=6pt,
+  breaklines=true,
+  columns=flexible,
+  keepspaces=true,
+  tabsize=4,
+  keywordstyle=\bfseries\color{SWThr},
+  commentstyle=\itshape\color{SWSoft},
+  stringstyle=\color{SWBba}
+}
+
+% ==================== Inline Badge ====================
+\newcommand{\swbadge}[2][SWBba]{%
+  \tikz[baseline=(char.base)]{%
+    \node[fill=#1!12, draw=#1!45, line width=0.4pt, rounded corners=2pt,
+          inner xsep=4.5pt, inner ysep=1.5pt, font=\sffamily\scriptsize\bfseries, text=#1] (char) {#2};%
+  }%
+}
+
+% ==================== Appendix Numbering Helper ====================
+\newcommand{\startappendix}{%
+  \clearpage
+  \appendix
+  \setcounter{page}{1}
+  \renewcommand{\thepage}{A-\arabic{page}}
+  \renewcommand{\thesection}{附录 \Alph{section}}
+}

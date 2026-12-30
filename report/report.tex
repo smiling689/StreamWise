@@ -1,0 +1,591 @@
+\documentclass[10pt]{article}
+\usepackage{streamwise-report}
+
+\newcommand{\framedir}{../poster/assets/frames}
+\newcommand{\figdir}{../docs/figures}
+
+% Eliminate fancyhdr headheight warning while keeping streamwise-report.sty untouched
+\setlength{\headheight}{19pt}
+\addtolength{\topmargin}{-5pt}
+
+% Refined academic spacing so the complete body fits cleanly within 6 pages
+\linespread{1.17}
+\setlength{\parskip}{2.3pt}
+\titlespacing*{\section}{0pt}{8.5pt}{3.8pt}
+\titlespacing*{\subsection}{0pt}{5.8pt}{2.2pt}
+\titlespacing*{\subsubsection}{0pt}{4.2pt}{1.5pt}
+\setlength{\textfloatsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{5pt plus 1.5pt minus 1.5pt}
+\setlength{\floatsep}{5pt plus 1.5pt minus 1.5pt}
+\captionsetup{skip=3.2pt}
+\renewcommand{\arraystretch}{1.14}
+\lstset{
+  showstringspaces=false,
+  aboveskip=3.5pt,
+  belowskip=3.5pt,
+  basicstyle=\ttfamily\fontsize{7.8pt}{9.2pt}\selectfont\color{SWInk}
+}
+
+\begin{document}
+
+% ============================================================
+%  COVER PAGE (Clean Academic Report Cover)
+% ============================================================
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[SWInk] (current page.north west) rectangle ([yshift=-2.2mm]current page.north east);
+\end{tikzpicture}
+
+\vspace*{1.6cm}
+{\sffamily\fontsize{34pt}{38pt}\selectfont\bfseries\color{SWInk} StreamWise}
+
+\vspace{0.35cm}
+{\sffamily\fontsize{15pt}{21pt}\selectfont\bfseries\color{SWSoft} 基于自定义 TCP 协议与强化学习的自适应视频流传输系统}
+
+\vspace{0.55cm}
+\noindent{\color{SWLine}\rule{\textwidth}{0.6pt}}
+
+\vspace{0.9cm}
+% 6-Strip Media Ladder (experimental visual reference, matching v2 Poster)
+\noindent
+\begin{tikzpicture}
+  \def\stripw{2.78cm}
+  \def\striph{3.95cm}
+  \def\gap{0.06cm}
+  \foreach \idx/\fname/\res/\bw/\psnr in {
+    0/0-240p-400k.jpg/240p/0.60 Mbps/35.1 dB,
+    1/1-360p-800k.jpg/360p/0.99 Mbps/37.7 dB,
+    2/2-480p-1200k.jpg/480p/1.38 Mbps/39.7 dB,
+    3/3-720p-2500k.jpg/720p/2.65 Mbps/43.4 dB,
+    4/4-1080p-5000k.jpg/1080p/5.04 Mbps/49.2 dB,
+    5/5-1080p-8000k.jpg/1080p/7.97 Mbps/51.6 dB%
+  }{
+    \pgfmathsetmacro{\xpos}{\idx * (2.78 + 0.06)}
+    \begin{scope}[xshift=\xpos cm]
+      \clip[rounded corners=1pt] (0,0) rectangle (\stripw, \striph);
+      \node[anchor=south west, inner sep=0] at (0,0) {\includegraphics[width=\stripw, height=\striph]{\framedir/\fname}};
+    \end{scope}
+    \node[anchor=north west, inner sep=0, font=\sffamily\scriptsize] at (\xpos cm, -0.15cm) {%
+      \begin{tabular}{@{}l@{}}
+        \textbf{\color{SWInk}\res}\\
+        \color{SWSoft}\bw\;\,·\;\,\psnr
+      \end{tabular}%
+    };
+  }
+\end{tikzpicture}
+
+\vspace{1.15cm}
+% Quiet Academic Abstract
+{\sffamily\small\bfseries\color{SWInk} 摘要}
+\vspace{0.2cm}
+
+\noindent{\small\linespread{1.32}\selectfont\color{SWInk}
+StreamWise 是一套运行在自定义应用层 TCP 协议上的分段自适应视频流系统。系统将源视频离线编码为 6 档、5 秒关键帧对齐的 MPEG-TS 分片，由基于 \texttt{asyncio} 的并发服务端按令牌桶带宽曲线发送并记录日志，客户端经由统一 ABR 接口与权威播放时钟解耦下载、缓冲与 \texttt{ffplay} 实时播放。在此共享内核上，本工作系统对比了吞吐量法（调和平均）、缓冲区法（BBA-0）与固定 720p 基线，并完成了三项扩展：基于真机对齐仿真器离线训练的表格型 Q-learning ABR（在 142 条留出实测 3G 轨迹上将出现卡顿的会话比例由 61.3\%/52.8\% 降至 29.6\%）、基于 X25519 与 AES-256-GCM 的端到端加密传输，以及抗连接重置的 64\,KiB 滑动窗口分块流式传输。
+}
+
+\vfill
+
+% Minimal Metadata Block
+\noindent
+\begin{tabularx}{\textwidth}{@{}l Y l@{}}
+  \toprule
+  \swheadl{选题} & \swheadm{成员与学号} & \swheadm{日期} \\
+  \midrule
+  \sffamily\small 选题 8 &
+  \sffamily\small 皇甫泊宁（524031910352）\quad·\quad 陈奕莱（524021910310） &
+  \sffamily\small 2027 年 1 月 \\
+  \bottomrule
+\end{tabularx}
+
+% ============================================================
+%  BODY PAGES (Strictly <= 6 pages, numbered 1..6)
+% ============================================================
+\newpage
+\setcounter{page}{1}
+
+% ------------------------------------------------------------
+\section{项目概述}
+% ------------------------------------------------------------
+
+\subsection{实验目标与核心设计不变量}
+针对题目八（流式视频传输系统设计与 AI 驱动的智能码率自适应），本工作构建了一套端到端可运行、可抓包、可复现的自适应视频流系统 \textbf{StreamWise}，覆盖基于 TCP 的分段视频封装与并发传输、实时播放与本地缓存清理、规则型与强化学习型码率自适应（Adaptive Bitrate，ABR）、端到端认证加密以及应用层滑动窗口分块重组。
+
+整套系统围绕一条核心设计不变量展开：\textbf{画质可在 5 秒分片边界按需变化，但解码合法性、权威播放时钟与卡顿记账口径保持不变}。离线多码率 TS 分片、16 字节应用层 TCP 协议、服务端令牌桶限速、客户端播放模型与 SQLite 日志共同构成“共享内核”；接入强化学习、端到端加密或滑动窗口传输时，均仅替换单一边界组件，从而保证全部策略在同一真实系统下公平对比。
+
+\subsection{完成情况总览}
+项目已完成大作业全部必做要求与三项扩展功能（扩展分值合计 50 分，按规则附加分上限计 25 分；动态路径优化 E-04 与自定义开放题 E-05 未选做），如表~\ref{tab:status} 所示。
+
+\begin{table}[H]
+\centering
+\caption{StreamWise 基础功能与扩展项完成情况总览}
+\label{tab:status}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l Y c c@{}}
+  \toprule
+  \swheadl{类别} & \swheadm{核心功能与交付模块} & \swheadc{分值} & \swheadc{状态} \\
+  \midrule
+  基础功能 & 6 档 5\,s 关键帧对齐 TS 分片与 PSNR 测量；自定义 16\,B TCP 协议；\texttt{asyncio} 并发限速服务端与 SQLite 日志；客户端播放模型、缓存清理与规则 ABR（吞吐量法 / BBA-0）；Wireshark Lua 插件与多路/单路实时看板（\texttt{streamwise-live}） & 必做 & \textcolor{SWBba}{\textbf{\checkmark}} \\
+  扩展 E-01 & 智能码率自适应：纯 Python 等价仿真器（60 场真机 52/60 对齐）与 3,234$\times$6 表格型 Q-learning（含网速趋势特征、实测 3G 留出集统计评估与真机验证） & +25 & \textcolor{SWBba}{\textbf{\checkmark}} \\
+  扩展 E-02 & 端到端加密传输：X25519 临时握手 + HKDF-SHA256 + AES-256-GCM 认证加密（可选 PSK 双向认证，防窃听、篡改、重放与乱序） & +10 & \textcolor{SWBba}{\textbf{\checkmark}} \\
+  扩展 E-03 & 滑动窗口流式处理：64\,KiB 分块流水线、选择重传、1\,MiB 有界乱序重组缓存与后台指数退避重连，支持 10 分钟长流抗频繁连接重置 & +15 & \textcolor{SWBba}{\textbf{\checkmark}} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{系统设计}
+% ------------------------------------------------------------
+
+\subsection{整体架构}
+如图~\ref{fig:arch} 所示，系统包含离线准备、并发服务端、多客户端与离线仿真/评测闭环四部分。其中 \texttt{streamwise-media} 将源视频转码为 6 档 5\,s 对齐 MPEG-TS 分片并生成 \texttt{manifest.json} 与逐片 PSNR（\texttt{quality.json}）；服务端在单线程 \texttt{asyncio} 中按连接派发协程，以分段常数令牌桶限速发送并异步写 SQLite 传输日志；客户端由下载协程、\texttt{PlaybackModel} 权威时钟与喂流协程解耦协作，下载完成写入会话隔离目录 \texttt{download/<session>/}，在播放与 \texttt{ffplay} 双侧释放后自动删除并在退出时清空目录。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  box/.style={draw=SWLine, fill=white, rounded corners=2pt, inner sep=3.5pt, align=center},
+  darkbox/.style={draw=SWInk, fill=SWInk, text=white, rounded corners=2pt, inner sep=4pt},
+  softbox/.style={draw=SWLine, fill=SWPanel, rounded corners=2pt, inner sep=4pt},
+  arr/.style={-{Stealth[length=4.5pt, width=3.5pt]}, thick, color=SWInk},
+  darr/.style={-{Stealth[length=4.2pt, width=3.2pt]}, thick, dashed, color=SWSoft}
+]
+  % 1. Prepare (x: 0 .. 3.20, y: 0 .. -2.72)
+  \node[softbox, minimum width=3.20cm, minimum height=2.72cm, anchor=north west] (prep) at (0,0) {};
+  \node[anchor=north west, font=\sffamily\scriptsize\bfseries\color{SWInk}] at (0.12,-0.10) {1. 离线准备 Prepare};
+  \node[box, minimum width=2.82cm, minimum height=0.74cm] (ff) at (1.60,-1.02) {FFmpeg 6 档转码\\36$\times$5\,s 对齐 TS};
+  \node[box, minimum width=2.82cm, minimum height=0.72cm, fill=SWCodeBg] (man) at (1.60,-2.12) {\texttt{manifest.json}\\ \texttt{quality.json} (PSNR)};
+  \draw[arr] (ff) -- (man);
+
+  % 2. Server (x: 3.68 .. 7.72, y: 0 .. -2.72)
+  \node[darkbox, minimum width=4.04cm, minimum height=2.72cm, anchor=north west] (srv) at (3.68,0) {};
+  \node[anchor=north west, font=\sffamily\scriptsize\bfseries\color{white}] at (3.80,-0.10) {2. 服务端 Server (\texttt{asyncio})};
+  \node[draw=SWSoft, fill=SWInk!82!white, text=white, rounded corners=1.5pt, minimum width=1.78cm, minimum height=0.72cm, align=center] (cat) at (4.74,-1.02) {Catalog\\启动校验};
+  \node[draw=SWBba, fill=SWInk!82!white, text=white, rounded corners=1.5pt, minimum width=1.78cm, minimum height=0.72cm, align=center] (hdl) at (6.66,-1.02) {Handler\\256 流水线};
+  \node[draw=SWThr, fill=SWInk!82!white, text=white, rounded corners=1.5pt, minimum width=1.78cm, minimum height=0.72cm, align=center] (shp) at (4.74,-2.10) {TokenBucket\\三作用域限速};
+  \node[draw=SWSoft, fill=SWInk!82!white, text=white, rounded corners=1.5pt, minimum width=1.78cm, minimum height=0.72cm, align=center] (txl) at (6.66,-2.10) {SQLite\\异步传输日志};
+
+  % 3. Client x N (x: 9.75 .. 16.55, y: 0 .. -2.72, with stacked card)
+  \node[draw=SWLine, fill=SWPanel!70, rounded corners=2pt, minimum width=6.80cm, minimum height=2.72cm, anchor=north west] (cli2) at (9.87,-0.10) {};
+  \node[softbox, fill=white, draw=SWInk!65, minimum width=6.80cm, minimum height=2.72cm, anchor=north west] (cli) at (9.75,0) {};
+  \node[anchor=north west, font=\sffamily\scriptsize\bfseries\color{SWInk}] at (9.88,-0.10) {3. 客户端 Client $\times N$（共享权威时钟 \texttt{PlaybackModel}）};
+  \node[draw=SWThr, fill=SWThr!8, rounded corners=1.5pt, minimum width=2.92cm, minimum height=0.72cm, align=center] (dl) at (11.42,-1.02) {\textbf{Downloader}\\整片 / 64\,KiB 滑窗};
+  \node[draw=SWQl, fill=SWQl!10, rounded corners=1.5pt, minimum width=2.92cm, minimum height=0.72cm, align=center] (abr) at (14.88,-1.02) {\textbf{ABR 统一接口}\\Thr / BBA-0 / Q-learn};
+  \node[draw=SWBba, fill=SWBba!10, rounded corners=1.5pt, minimum width=2.92cm, minimum height=0.72cm, align=center] (pm) at (11.42,-2.10) {\textbf{PlaybackModel}\\30\,s 缓冲 · 卡顿时钟};
+  \node[box, fill=SWCodeBg, minimum width=2.92cm, minimum height=0.72cm, align=center] (ply) at (14.88,-2.10) {\texttt{download/} 缓存\\$\rightarrow$ \texttt{ffplay} (stdin)};
+  \draw[arr, color=SWThr] (dl) -- (pm);
+  \draw[arr, color=SWQl] (abr) -- (dl);
+  \draw[arr, color=SWBba] (pm.east) -- ++(0.18,0) |- (abr.south west);
+  \draw[arr] (pm) -- (ply);
+
+  % Bottom loop: Simulator (0 .. 7.72) & Evaluation/Live (8.30 .. 16.55)
+  \node[draw=SWQl!75, fill=SWQl!8, rounded corners=2pt, text width=7.40cm, minimum height=0.74cm, anchor=north west, align=center] (sim) at (0,-3.36) {\textbf{离线仿真与训练}：\texttt{StreamingEnv}（12\,$\mu$s/片，52/60 对齐）\\$\rightarrow$ 离线导出 \texttt{models/qlearning-bbb.json}};
+  \node[draw=SWBba!75, fill=SWBba!8, rounded corners=2pt, text width=7.95cm, minimum height=0.74cm, anchor=north west, align=center] (eval) at (8.30,-3.36) {\textbf{评测与交互演示}：批量 QoE/PSNR 报告 · Wireshark Lua 插件\\与 \texttt{streamwise-live} 运行时调速看板};
+
+  % Inter-block arrows
+  \draw[arr] (prep.east) -- (srv.west);
+  \draw[{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, very thick, color=SWBba] (srv.east) -- node[above, font=\sffamily\scriptsize\bfseries\color{SWInk}, yshift=1.5pt] {TCP 16\,B 协议} node[below, font=\sffamily\tiny\color{SWSoft}, yshift=-1.5pt] {可选 AES-GCM / 分块} (cli.west);
+  \draw[darr] (1.60,-2.72) -- (1.60,-3.36);
+  \draw[darr, color=SWQl!85!black] (7.25,-3.36) -- (7.25,-3.00) -- (15.70,-3.00) -- (15.70,-2.72);
+  \draw[darr] (5.70,-2.72) -- (5.70,-3.18) -- (9.60,-3.18) -- (9.60,-3.36);
+  \draw[darr] (12.60,-2.72) -- (12.60,-3.36);
+\end{tikzpicture}
+\caption{StreamWise 系统整体架构与离线仿真/实机评测闭环}
+\label{fig:arch}
+\end{figure}
+
+\subsection{自定义 16 字节应用层协议与交互流程}
+为在无边界 TCP 字节流上划定报文并支持流水线与加密，协议定义了定长 16 字节大端序帧头（图~\ref{fig:proto}）：\texttt{magic}（2\,B，\texttt{"SW"}）、\texttt{ver}（1\,B，\texttt{1}）、\texttt{type}（1\,B，最高位 \texttt{0x80} 标识加密）、\texttt{request\_id}（4\,B，原样回显以匹配流水线）、\texttt{payload\_len}（4\,B，限请求 $\le 4$\,KiB、响应 $\le 256$\,MiB）及载荷 \texttt{CRC-32}（4\,B）。共 10 类消息：\texttt{HELLO(1)/WELCOME(2)} 完成会话握手与可选 X25519 密钥交换；\texttt{GET\_MANIFEST(3)/MANIFEST(4)} 拉取清单；\texttt{GET\_SEGMENT(5)/SEGMENT(6)} 与 \texttt{GET\_CHUNK(9)/CHUNK(10)}（\texttt{!QI} 偏移与长度 $\le 1$\,MiB + 文件名）服务整片与滑窗传输；\texttt{ERROR(7)} 返回结构化错误码（\texttt{400} 帧错误、\texttt{403} 鉴权失败、\texttt{404} 缺失、\texttt{409} 状态错、\texttt{416} 块范围错、\texttt{426} 需加密、\texttt{500} 内部错）；\texttt{BYE(8)} 优雅关闭。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+  % Top: 16B Header
+  \node[draw=SWInk, fill=SWInk, text=white, minimum width=1.45cm, minimum height=0.62cm, rounded corners=1.5pt] (f1) at (0,0) {\textbf{"SW"} \tiny 2B};
+  \node[draw=SWInk, fill=SWInk, text=white, minimum width=1.02cm, minimum height=0.62cm, rounded corners=1.5pt, right=2pt of f1] (f2) {ver \tiny 1B};
+  \node[draw=SWBba, fill=SWBba, text=white, minimum width=1.45cm, minimum height=0.62cm, rounded corners=1.5pt, right=2pt of f2] (f3) {\textbf{type} \tiny 1B};
+  \node[draw=SWInk, fill=SWInk, text=white, minimum width=2.05cm, minimum height=0.62cm, rounded corners=1.5pt, right=2pt of f3] (f4) {request\_id \tiny 4B};
+  \node[draw=SWThr, fill=SWThr, text=white, minimum width=2.25cm, minimum height=0.62cm, rounded corners=1.5pt, right=2pt of f4] (f5) {\textbf{payload\_len} \tiny 4B};
+  \node[draw=SWInk, fill=SWInk, text=white, minimum width=1.85cm, minimum height=0.62cm, rounded corners=1.5pt, right=2pt of f5] (f6) {CRC-32 \tiny 4B};
+  \node[draw=SWLine, fill=SWPanel, text=SWInk, minimum width=3.60cm, minimum height=0.62cm, rounded corners=1.5pt, right=3pt of f6] (pay) {Payload（JSON / TS / 密文）};
+  \node[draw=SWQl, fill=SWQl!14, text=SWQl!85!black, minimum width=1.55cm, minimum height=0.62cm, rounded corners=1.5pt, right=2pt of pay] (tag) {\textbf{16B Tag}};
+
+  \draw[SWBba, line width=0.8pt] ($(f1.south west)+(0,-0.08)$) -- ($(f1.south west)+(0,-0.19)$) -- ($(f5.south east)+(0,-0.19)$) -- ($(f5.south east)+(0,-0.08)$);
+  \node[font=\sffamily\tiny\color{SWSoft}, anchor=north] at ($(f3.south)+(0.95,-0.20)$) {前 12\,B 为 AES-GCM 认证附加数据（AAD）；\texttt{type} bit\,7 = 1 标识加密记录};
+
+  % Bottom: Clean horizontal flow with dedicated top header inside encryption zone
+  \coordinate (bl) at ($(f1.south west)+(0,-0.58)$);
+  \node[draw=SWLine, fill=SWCodeBg, rounded corners=2pt, minimum width=15.65cm, minimum height=1.56cm, anchor=north west] (seq) at (bl) {};
+  \node[draw=SWInk, fill=white, rounded corners=1.5pt, minimum width=2.95cm, minimum height=0.76cm, align=center] (s1) at ($(bl)+(1.68,-0.98)$) {\textbf{1. 握手}\\\tiny\texttt{HELLO / WELCOME}\\ \tiny 可选 X25519 + \texttt{F}};
+
+  \node[draw=SWBba!70, fill=SWBba!7, rounded corners=1.5pt, minimum width=11.95cm, minimum height=1.34cm, anchor=north west] (encbox) at ($(bl)+(3.52,-0.11)$) {};
+  \node[anchor=north west, font=\sffamily\tiny\bfseries\color{SWBba}] at ($(encbox.north west)+(5pt,-3pt)$) {AES-256-GCM 加密覆盖域（\texttt{WELCOME} 之后双向所有报文）};
+
+  \node[draw=SWThr, fill=white, rounded corners=1.5pt, minimum width=2.85cm, minimum height=0.72cm, align=center] (s2) at ($(bl)+(5.14,-0.98)$) {\textbf{2. 清单}\\\tiny\texttt{GET\_MANIFEST / MANIFEST}};
+  \node[draw=SWBba, fill=white, rounded corners=1.5pt, minimum width=4.85cm, minimum height=0.72cm, align=center] (s3) at ($(bl)+(9.60,-0.98)$) {\textbf{3. 循环传输} ($k=0\dots N\!-\!1$)\\\tiny\texttt{GET\_SEGMENT/SEGMENT} 或 \texttt{GET\_CHUNK/CHUNK}};
+  \node[draw=SWSoft, fill=white, rounded corners=1.5pt, minimum width=2.15cm, minimum height=0.72cm, align=center] (s4) at ($(bl)+(13.74,-0.98)$) {\textbf{4. 结束/异常}\\\tiny\texttt{BYE} / \texttt{ERROR}};
+
+  \draw[-{Stealth[length=4pt]}, thick, color=SWInk] (s1.east) -- (s2.west);
+  \draw[-{Stealth[length=4pt]}, thick, color=SWInk] (s2.east) -- (s3.west);
+  \draw[-{Stealth[length=4pt]}, thick, color=SWInk] (s3.east) -- (s4.west);
+\end{tikzpicture}
+\caption{StreamWise 16 字节应用层报文头、认证加密记录层与会话交互流程}
+\label{fig:proto}
+\end{figure}
+
+安全健壮性上，服务端通过严格正则校验分片名并查表映射，杜绝路径穿越；握手、空闲与客户端无进展超时分别为 10\,s、120\,s 与 30\,s；帧异常仅回复 \texttt{ERROR 400} 并关闭当前连接，隔离故障不影响其他客户端。
+
+\subsection{规则 ABR 算法设计}
+全部策略统一实现 \texttt{AbrAlgorithm.choose(state) -> level}，并按清单中的\textbf{实测带宽}（含 128\,kbps AAC 音频与 TS 开销，最低档 240p 实测 600\,kbps 较标称高 50\%）决策，避免低估链路开销。
+\begin{itemize}
+  \item \textbf{吞吐量法（Throughput）}：借鉴 FESTIVE~\cite{festive} 与 MPC~\cite{mpc}，取最近 5 片下载吞吐的调和平均（受低样本主导、抗短时尖峰）乘以安全系数 0.9 作为预算，选不超过预算的最高档；首片选 0 档。
+  \item \textbf{缓冲区法（BBA-0）}：按 Huang 等人~\cite{bba}仅依据缓冲水位 $B$ 映射目标速率 $f(B)$，低于储水池 \texttt{reservoir}（10\,s）选最低档，高于 \texttt{reservoir + cushion}（24\,s）选最高档，中间仅当 $f(B)$ 越过相邻档位速率 $R_{p\pm 1}$ 时才切换，以滞回带抑制震荡。取 \texttt{reservoir = 10\,s} 覆盖两个分片以吸收单次慢下载（首轮 5\,s 在 1\,Mbps 下曾卡顿 12--22 次），$r+c=24\,\text{s} < 25\,\text{s}$（下载门限 $30-5=25$\,s）确保顶档 1080p/8000k 始终可达。
+\end{itemize}
+
+\subsection{模块划分与组员分工}
+代码按职责划分于 \texttt{src/streamwise/} 各子包，两位组员的真实分工见表~\ref{tab:division}。
+
+\begin{table}[H]
+\centering
+\caption{系统模块划分与组员分工}
+\label{tab:division}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{3.45cm} Y@{}}
+  \toprule
+  \swheadl{成员} & \swheadm{负责模块} & \swheadm{具体职责与交付内容} \\
+  \midrule
+  皇甫泊宁 & \texttt{media/}, \texttt{common/}, \texttt{server/}, \texttt{client/}, \texttt{abr/}, \texttt{sim/}, \texttt{experiments/} & 6 档对齐分片与 PSNR 测量；自定义 TCP 协议与 \texttt{asyncio} 令牌桶服务端；权威播放时钟与规则 ABR；E-01 仿真器与 Q-learning、E-02 AES-256-GCM 加密、E-03 滑动窗口选择重传；批量评测与 v2 学术海报设计 \\
+  陈奕莱 & \texttt{live/}, \texttt{scripts/}, \texttt{tools/wireshark/} & \texttt{streamwise-live} 运行时调速演示（单视频 0--12\,Mbps 与四路 0.1--40\,Mbps）与浏览器看板；WSLg \texttt{ffplay} 窗口自动排版；Wireshark 实机抓包与 3.x Lua 兼容修复；海报打印与现场联调 \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{核心实现}
+% ------------------------------------------------------------
+
+\subsection{技术点一：关键帧对齐 6 档 TS 分片与权威播放时钟}
+源视频 Big Buck Bunny（1080p@30\,fps，0:30--3:30 共 180\,s，36 片）并行转码为 6 档（240p/400k 至 1080p/8000k，实测 0.60--7.97\,Mbps，段均 PSNR 35.06--51.55\,dB），以固定 150 帧 GOP 参数（\texttt{-g 150}、\texttt{-keyint\_min 150}、\texttt{-sc\_threshold 0}）在每 150 帧强制插入 IDR，转码后逐片用 \texttt{ffprobe} 校验帧数与首包关键帧。客户端由权威时钟 \texttt{PlaybackModel}（代码~\ref{lst:playback}）驱动播放：每片截止点链式累加消除漂移，卡顿起止直接取上片截止与缺片到达时刻，不受协程唤醒抖动影响。
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[language=Python, label=lst:playback, caption=权威播放时钟的链式截止与精确卡顿记账（\texttt{src/streamwise/client/playback.py}）]
+for seq, duration in enumerate(self._durations):
+    if seq >= self._downloaded:
+        self.state = PlayerState.STALLED
+        while seq >= self._downloaded: await self._wait_change()
+        arrival = self._arrivals[seq]
+        self.stalls.append(Stall(seq, next_start, arrival)); next_start = arrival
+    self.state, self._playing_since = PlayerState.PLAYING, next_start
+    deadline = next_start + duration
+    await self._sleep_until(deadline); self._played += duration; next_start = deadline
+\end{lstlisting}
+\end{minipage}
+
+\textbf{实践问题与解法}：（1）FFmpeg \texttt{-segment\_time} 受 MPEG-TS 1.4\,s 偏移与音视频起始差影响会跳过首个切点，改用按帧号精确切分（\texttt{-segment\_frames 150,300,...}）解决；（2）独立封装导致跨片连续计数器重置、解复用报错，启用 \texttt{mpegts\_flags=+initial\_discontinuity} 且 \texttt{-reset\_timestamps 0} 后任意跨档拼接 0 解码错误；（3）首轮最低档 360p 计入音频与 TS 开销后实测 0.99\,Mbps，1\,Mbps 链路无法稳态播放，补入 240p/400k（实测 0.60\,Mbps）托底消除卡顿。
+
+\subsection{技术点二：\texttt{asyncio} 并发服务端与分段常数精确积分令牌桶}
+服务端以 \texttt{asyncio.start\_server} 在单线程内并发服务多客户端；每连接独立读协程维护上限 256 的请求流水线队列，慢连接与畸形报文仅影响自身任务；SQLite 日志由后台写线程异步落盘避免干扰网络计时。限速器基于 \texttt{BandwidthTrace} 对分段常数带宽做解析积分（\texttt{bytes\_between}/\texttt{time\_to\_send}），跨变点零近似误差；令牌桶（代码~\ref{lst:shaping}）用 FIFO \texttt{asyncio.Lock} 保障共享公平，支持 \texttt{connection}（实验独立链路）、\texttt{global}（共享瓶颈与实时演示）和 \texttt{client}（同客户端多连接共享接入链路）三作用域。
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[language=Python, label=lst:shaping, caption=基于精确分段积分的异步令牌桶限速（\texttt{src/streamwise/server/shaping.py}）]
+async def consume(self, nbytes: int) -> None:
+    async with self._lock:
+        remaining = float(nbytes)
+        while remaining > 0:
+            take = min(remaining, self._burst)
+            now = self._clock(); self._refill(now)
+            if self._tokens + 1e-9 >= take:
+                self._tokens -= take; remaining -= take; continue
+            await asyncio.sleep(self._trace.time_to_send(now - self._start, take - self._tokens))
+\end{lstlisting}
+\end{minipage}
+
+\textbf{实践问题与解法}：若单次写入块等于桶容量（32\,KiB），协程休眠轻微过冲期间累积的额外令牌会被桶上限截断，导致均速偏低；服务端强制将写分块限制在桶容量一半（\texttt{min(16\,KiB, burst\_bytes // 2)}）后，1--8\,Mbps 实测均速全部落在目标值 +1\% 以内。
+
+\subsection{技术点三：E-01 等价仿真器与表格型 Q-learning 智能体}
+为支撑 40 万回合离线训练，纯 Python 仿真器 \texttt{StreamingEnv} 精确复刻真机下载门限（\texttt{buffer + d\_k <= 30\,s}）、握手/清单预扣初始突发、空闲回充与卡顿规则，单片仅需 12\,$\mu$s（整场 $<0.5$\,ms），60 场真机回放 52/60 完全一致。智能体 \texttt{QLearningAbr} 复用统一 ABR 接口，离散出 $7\times 11\times 14\times 3=3{,}234$ 状态 $\times 6$ 动作 Q 表（代码~\ref{lst:ql}）：上一档位、2.5\,s 步长缓冲（11 档）、近 3 片调和平均吞吐（13 对数分箱+无测量）及\textbf{吞吐趋势}（末片/均值，划分 $<0.75$、稳态、$>1.25$）。奖励直接取单分片 QoE 贡献（总和严格等于会话 QoE）；学习率按访问次数衰减 $\alpha=\max(0.005,(1+n)^{-0.6})$，$\gamma=0.90$，$\varepsilon$ 在前 80\% 回合由 1.0 线性退火至 0.02；推理遇未见状态自动回退 BBA-0（测试集回退率 0\%）。
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[language=Python, label=lst:ql, caption=Q-learning 状态离散化与未见状态 BBA 回退（\texttt{src/streamwise/abr/qlearning.py}）]
+def features(self, state: AbrState) -> tuple[int, int, int, int]:
+    last = self.levels if state.last_level is None else state.last_level
+    buf = bisect.bisect_right(self.buffer_edges_s, state.buffer_s)
+    if not state.throughputs_bps: return last, buf, 0, 1
+    est = harmonic_mean(state.throughputs_bps[-self.estimate_window :])
+    tput = 1 + bisect.bisect_right(self.throughput_edges_mbps, est / 1e6)
+    trend = bisect.bisect_right(self.trend_edges, state.throughputs_bps[-1] / est)
+    return last, buf, tput, trend
+# choose(): action = model.greedy(encoder.encode(state)); None -> self._fallback_abr.choose(state)
+\end{lstlisting}
+\end{minipage}
+
+\textbf{实践问题与解法}：（1）原始训练集中实测 3G 仅占 9\%，策略偏向合成轨迹——改为双域等概率抽样、验证分取双域均值，严格仅用验证集挑选超参与种子（Seed 1 验证分 $-1.988$ 优于三子集成 $-2.046$）；（2）$\alpha$ 下限 0.02 导致后期震荡（跌至 $-1.98$），降至 0.005 后收敛平稳；（3）引入吞吐趋势特征消除移动平均对骤降的滞后。
+
+\subsection{技术点四：E-02 端到端加密记录层与 E-03 滑动窗口选择重传}
+\textbf{E-02 加密记录层}在 \texttt{HELLO}/\texttt{WELCOME} 明文握手中完成每连接临时 X25519 密钥交换与 16\,B 随机挑战数交互，经 $\text{HKDF-SHA256}(\text{shared}\|\text{PSK},\ \text{SHA-256}(\text{HELLO}\|P_s\|N_s),\ \text{"StreamWise v1 keys"})$ 派生双向密钥 $k_{c2s},k_{s2c}$ 与确认密钥 $k_{\text{confirm}}$，\texttt{WELCOME} 携带覆盖完整握手抄本的 HMAC-SHA256 确认值 $F$ 实现前向保密与可选 PSK 认证。握手后报文置位 \texttt{type | 0x80} 并由 AES-256-GCM 封装（代码~\ref{lst:ext}）：96-bit Nonce 为 4\,B 方向标签 + 64-bit 隐式计数（天然防重放、乱序与反射），前 12\,B 帧头作 AAD 防篡改，CRC-32 对密文计算；服务端支持 \texttt{off}/\texttt{optional}/\texttt{required} 三模式。
+
+\textbf{E-03 滑动窗口传输}将分片拆为 64\,KiB 块经 \texttt{GET\_CHUNK}/\texttt{CHUNK} 在单/多条流水线 TCP 连接上并发拉取。接收端维护窗口 $[\text{base}, \text{base}+W)$（默认 $W=16$），优先将重传块发往在途最少的健康连接；乱序块暂存重组字典，在途数与暂存数之和 $\le W$，乱序内存恒有界（$\le 1$\,MiB）；连接失败仅回退该连接在途块并按 0.1\,s 起始指数退避（上限 5\,s，连败 8 次弃用）后台重连。
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[language=Python, label=lst:ext, caption=E-02 AES-256-GCM 封包与 E-03 滑窗乱序重组核心（\texttt{crypto.py} / \texttt{window.py}）]
+# E-02 SecureChannel.seal(): 96-bit 方向+隐式计数 Nonce 与前 12 B 帧头 AAD
+nonce = self._send_label + self._send_counter.to_bytes(8, "big"); self._send_counter += 1
+aad = AAD.pack(MAGIC, VERSION, msg_type | ENCRYPTED_FLAG, request_id, len(plaintext) + 16)
+ciphertext_and_tag = self._send.encrypt(nonce, plaintext, aad)
+# E-03 _Reassembly.accept() & 选择重传: 乱序重组 <= W*64KiB，仅重传故障连接在途块
+if index >= self.base and index not in self.held:
+    self.held[index] = data
+    while self.base in self.held:
+        self.parts.append(self.held.pop(self.base)); self.base += 1
+# 捕获 TRANSIENT -> retransmit.append(req.chunk); 后台指数退避重建故障连接
+\end{lstlisting}
+\end{minipage}
+
+\textbf{实践问题与解法}：（1）E-02 对 $\ge 256$\,KiB 负载卸载至工作线程加解密，防止阻塞事件循环与限速时钟；（2）E-03 新增 \texttt{client} 限速作用域，避免多连接获 $N$ 倍带宽；（3）单连接流水线遇读错或取消立刻标为 \texttt{broken} 并替换，确保响应边界严格对齐。
+
+% ------------------------------------------------------------
+\section{测试与结果}
+% ------------------------------------------------------------
+
+\subsection{测试环境与三层可信度验证}
+实验在 32 逻辑核 CPU、WSL2（Linux 6.6.114，回环）、Python 3.12.16 与 FFmpeg 9.0.2（Conda \texttt{streamwise}）下完成；标准素材为 180\,s Big Buck Bunny（36 片），长流故障实验为 10 分钟 \texttt{bbblong}（120 片）；缓冲上限 30\,s、起播 5\,s。14 个测试文件共 107 个 \texttt{pytest} 测试函数并接入 GitHub Actions CI（含 \texttt{ruff}）。评测前完成三层可信度验证：
+\begin{enumerate}
+  \item \textbf{限速精度（误差 $<1\%$）}：1 / 2 / 4 / 8\,Mbps 链路下，大于 400\,kB 分片的服务端实测均速为 1.010 / 2.019 / 4.037 / 8.067\,Mbps（微小正偏来自 32\,KiB 初始突发）。
+  \item \textbf{Wireshark 抓包验证}：\texttt{streamwise.lua}（兼容 3.x/4.x）在 \texttt{drop.txt} 实机抓包中完整解出全部 \textbf{41 条}消息并重组跨包 TS 分片，吞吐曲线吻合 60.5\,s 处 8$\rightarrow$1\,Mbps 骤降（图~\ref{fig:ws-drop}）；加密抓包仅见 \texttt{HELLO}/\texttt{WELCOME} 明文，其余均解析为 \texttt{[encrypted]} 与 16\,B GCM Tag。
+  \item \textbf{仿真器真机对齐（52/60 一致）}：重放全部 60 场真机实验（主评估 18 + BBA 敏感性 15 + Q-learning 27），\textbf{52/60} 场平均码率与切换次数完全一致，三组 $|\Delta\text{QoE/seg}|$ 中位误差仅 0.0005 / 0.0004 / 0.0006（微差源于真机毫秒抖动落在分箱阈值边）。
+\end{enumerate}
+
+\subsection{规则 ABR 与真实系统 9 场景综合对比}
+按 MPC~\cite{mpc} 与 Pensieve~\cite{pensieve} 采用线性 QoE 并按分片归一化（$q(R)$ 单位 Mbit/s，$\mu=\mu_s=8$）：
+{\setlength{\abovedisplayskip}{3.5pt}\setlength{\belowdisplayskip}{3.5pt}
+\begin{equation*}
+  \text{QoE} = \sum_{k=1}^{N} q(R_k) - \mu\,T_{\text{stall}} - \mu_s\,T_{\text{startup}} - \sum_{k=2}^{N} \big|q(R_k)-q(R_{k-1})\big|
+\end{equation*}}
+\textbf{恒定 1--8\,Mbps 与 BBA 灵敏度}（\texttt{default.toml} / \texttt{bba\_sensitivity.toml}）：固定 720p（需 2.65\,Mbps，PSNR 恒 43.41\,dB）在 1/2\,Mbps 卡顿率高达 \textbf{61.8\%/24.4\%}（35/30 次，QoE $-64.714$/$-11.662$），在 8\,Mbps 又浪费带宽（PSNR 低于自适应 5.5--6.5\,dB），印证单看 PSNR 不足以评价流媒体体验。两种规则 ABR 在 1--8\,Mbps 均 \textbf{0 卡顿}，PSNR 随带宽由 35.06/37.24\,dB 升至 48.93/49.94\,dB。BBA 储水池缩至 5\,s 时在 1\,Mbps 卡 12 次（5.46\%）、骤降卡 7 次（8.48\%），而默认 10\,s/14\,s 在全部 5 场景均 0 卡顿且受限带宽下 QoE 最优。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\textwidth]{\figdir/timeline-drop.png}
+\caption{带宽骤降场景（8$\rightarrow$1\,Mbps，60\,s 跳变）真实系统请求码率与缓冲轨迹对比（\texttt{default.toml}）}
+\label{fig:drop}
+\end{figure}
+
+\textbf{带宽骤降与真机 9 场景总评}：图~\ref{fig:drop} 显示 8$\rightarrow$1\,Mbps 骤降中，BBA-0 凭 25\,s 缓冲平稳降档实现 0 卡顿；吞吐量法因 5 片窗口残留 4 个 8\,Mbps 样本耗时 5 片才降至 240p，连卡 5 次共 16.6\,s（8.46\%）；固定 720p 卡 17 次（44.7\%，QoE $-30.092$）。表~\ref{tab:real9} 汇总含 3 条挪威实测 3G 轨迹的真机 9 场景每片 QoE（\texttt{qlearning.toml}）：无算法通吃，但规则算法各有极端翻车点（吞吐量法骤降卡 5 次、BBA-0 电车 3G \texttt{tram\_3} 激进升档卡 10 次至 $-6.207$），Q-learning 无灾难性失误，取得最高 9 场景均值 \textbf{0.833}（优于吞吐量法 0.570 与 BBA-0 0.300）。
+
+\begin{table}[H]
+\centering
+\caption{真实系统 9 场景每分片 QoE 综合对比（括号内注明非零卡顿次数；黑体为该行最优）}
+\label{tab:real9}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}Y r r r @{\hspace{1.2em}} Y r r r@{}}
+  \toprule
+  \swheadl{场景（标准）} & \swheadc{Throughput} & \swheadc{BBA-0} & \swheadc{Q-learning} & \swheadl{场景（动态/3G）} & \swheadc{Throughput} & \swheadc{BBA-0} & \swheadc{Q-learning} \\
+  \midrule
+  const 1\,Mbps & $-0.156$ & $\mathbf{-0.111}$ & $-0.163$ & fluctuating & $2.041$ & $\mathbf{2.529}$ & $2.148$ \\
+  const 2\,Mbps & $\mathbf{0.878}$ & $0.819$ & $0.788$ & HSDPA \texttt{tram\_3} & $\mathbf{-0.697}$ & $-6.207$ (10) & $-1.474$ (1) \\
+  const 4\,Mbps & $2.244$ & $2.577$ & $\mathbf{2.678}$ & HSDPA \texttt{metro\_3} & $-0.366$ & $\mathbf{-0.340}$ & $-0.360$ \\
+  const 8\,Mbps & $4.675$ & $\mathbf{6.605}$ & $4.605$ & HSDPA \texttt{bus\_13} & $\mathbf{-2.157}$ (4) & $-5.612$ (6) & $-2.792$ (4) \\
+  drop 8$\rightarrow$1 & $-1.335$ (5) & $\mathbf{2.438}$ & $2.064$ (1) & \textbf{9 场景均值} & $0.570$ & $0.300$ & $\mathbf{0.833}$ \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{E-01 强化学习留出集统计评估}
+在经验证的仿真器上对 \textbf{342 条未见留出轨迹}（142 条挪威奥斯陆 HSDPA 实测 3G~\cite{hsdpa}，中位 1.15\,Mbps；200 条合成轨迹）配对评估（表~\ref{tab:ql-paired} 与图~\ref{fig:ql-cdf}）：在 142 条 3G 上，Q-learning 将\textbf{出现卡顿的会话比例由 61.3\%（BBA-0）/ 52.8\%（吞吐量法）降至 29.6\%}，卡顿率由 3.32\%/1.77\% 降至 \textbf{1.44\%}，均分 QoE 达 \textbf{$-0.514 \pm 0.304$}（高于 $-0.620$/$-1.320$）；在 200 条合成集上卡顿会话比例亦从 44.5\%/37.5\% 降至 \textbf{21.0\%}（均分 \textbf{$1.246 \pm 0.295$}）。
+
+\begin{table}[H]
+\centering
+\caption{E-01 留出测试集配对 QoE 增益（Q-learning 减基线，含 95\% 置信区间与最差十分位 QoE）}
+\label{tab:ql-paired}
+\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l l c c c c@{}}
+  \toprule
+  \swheadl{留出测试集} & \swheadm{对照基线} & \swheadc{平均 QoE/seg 增益 (95\% CI)} & \swheadc{中位增益} & \swheadc{胜/平/负} & \swheadc{最差 10\% QoE (QL vs 基线)} \\
+  \midrule
+  HSDPA 3G (142) & Throughput & $+0.106\ (-0.011 \dots +0.223)$ & $-0.033$ & 48/7/87 & $\mathbf{-2.80}$ vs $-3.39$ \\
+  HSDPA 3G (142) & BBA-0 & $\mathbf{+0.807\ (+0.564 \dots +1.049)}$ & $+0.117$ & 86/3/53 & $\mathbf{-2.80}$ vs $-5.33$ \\
+  Synthetic (200) & Throughput & $\mathbf{+0.275\ (+0.062 \dots +0.487)}$ & $-0.011$ & 89/6/105 & $\mathbf{-1.11}$ vs $-1.90$ \\
+  Synthetic (200) & BBA-0 & $+0.181\ (-0.024 \dots +0.386)$ & $-0.161$ & 76/1/123 & $\mathbf{-1.11}$ vs $-2.93$ \\
+  \bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.71\textwidth]{\figdir/qlearning-cdf.png}
+\caption{留出实测 3G（左）与合成轨迹（右）每分片 QoE 累积分布函数（CDF），Q-learning 显著收敛灾难性左尾}
+\label{fig:ql-cdf}
+\end{figure}
+
+需如实指出：4 组配对对比中 2 组在 95\% CI 下显著优于基线，另 2 组为正但置信区间跨 0，且中位增益近 0。这表明其收益来自\textbf{压低灾难性卡顿的左尾（防翻车）而非拉高常规场景中位数}（3G 最差十分位 QoE 由 $-5.33$/$-3.39$ 提至 $-2.80$）。未入选的另两个种子在双域同样全面胜过两基线（HSDPA $-0.441$/$-0.444$，合成 $1.261$/$1.198$），具备种子稳健性。
+
+\subsection{E-02 加密开销与 E-03 滑动窗口实测}
+\textbf{E-02 加密实测}：\texttt{test\_crypto.py} 全部 20 项安全测试通过（篡改、重放、乱序、反射、错 PSK、中继无明文泄漏与 \texttt{426}/\texttt{403} 拒绝）。\texttt{crypto-bench} 测得最大 1080p/8000k 分片（均重 4.98\,MB）加密仅 \textbf{1.54\,ms}（3,236\,MB/s）、解密 \textbf{0.91\,ms}（5,503\,MB/s）；双端握手总 CPU 139\,$\mu$s（+372\,B），每消息仅增 \textbf{16\,B} 标签（36 片约 +1.6\,KB）；无限速回环吞吐由 500 降至 425\,MB/s（$-15\%$，仍为顶档码率 $\sim 400$ 倍）。复跑 18 场主实验（\texttt{encryption.toml}），\textbf{18/18 加密会话}的 ABR 决策、卡顿与切换与明文完全一致，$|\Delta\text{QoE/seg}| \le 0.005$，起播均差 +1.6\,ms。
+
+\textbf{E-03 滑动窗口实测}：4\,Mbps 链路下用 BBA-0 播放 10 分钟 \texttt{bbblong}（120 片）并每 10\,s 强制重置每条连接（图~\ref{fig:win} 左）：整片传输在第 1 次重置即失败（仅播 \textbf{5/120} 片，途损 32\%）；64\,KiB 滑窗单/双连接历经 57/114 次重连仍播完 \textbf{120/120 片、0 卡顿}，QoE \textbf{3.006}（与无故障持平），在途丢失仅 \textbf{0.76\% / 1.30\%}（约 39\,KB/次）；每 30\,s 重置同理（整片 8/120 失败，滑窗全 0 卡顿，途损 0.25\%--0.49\%）。20\,Mbps 链路扫测窗口与 RTT（图~\ref{fig:win} 右），100\,ms 下停等 $W=1$ 跌至 \textbf{4.2\,Mbit/s}，$W=8$ 覆盖 BDP 升至 \textbf{17.2\,Mbit/s}（理论模型 $T=\text{RTT}+S/C+(n-1)\max(0,(\text{RTT}+L/C)/W-L/C)$ 预测 \textbf{17.1\,Mbit/s}，全矩阵误差 $<0.9$\,Mbit/s）。
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[c]{0.47\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{\figdir/window-faults-10s.png}
+\end{subfigure}\hfill
+\begin{subfigure}[c]{0.51\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{\figdir/window-rtt.png}
+\end{subfigure}
+\caption{E-03 滑动窗口实测：左为 10 分钟长流每 10\,s 重置的缓冲轨迹（120/120 片 0 卡顿 vs 整片 5/120 失败）；右为 20\,Mbps 链路不同 RTT 下的窗口吞吐与理论模型对比（100\,ms 下 $W=1\rightarrow 8$ 由 4.2 提至 17.2\,Mbit/s）}
+\label{fig:win}
+\end{figure}
+
+% ------------------------------------------------------------
+\section{总结与心得}
+% ------------------------------------------------------------
+本工作以“共享内核、单一边界可替换”为主线，建成了 StreamWise 分段自适应视频流系统与 Q-learning 智能 ABR、AES-256-GCM 端到端加密及 64\,KiB 滑动窗口三项扩展，并借助 107 项测试、Wireshark 抓包、真机对齐仿真器与 \texttt{streamwise-live} 实时调速看板形成闭环验证。实践表明，流媒体传输系统的工程质量取决于帧级封装对齐、精确限速、有界状态机以及面对真实无线波动时压低左尾风险的系统权衡。
+
+\textbf{局限与改进方向}：（1）带宽与时延在应用层模拟，回环无真实丢包，可结合 \texttt{tc netem} 在真实广域/无线链路验证；（2）表格型 Q-learning 存在分箱边界敏感与单视频码率阶梯绑定，可升级 DQN/PPO 等连续逼近与归一化表征；（3）E-02 无 PSK 时不抗主动中间人且密文长度暴露分片尺寸，生产部署应结合 PKI/TLS 并权衡长度填充；（4）ABR 按分片决策使 E-03 每片边界仍付 1 个 RTT 且多连接尚未接入多路径选路，后续可探索跨片预取与多路径调度。
+
+% ------------------------------------------------------------
+%  Compact References
+% ------------------------------------------------------------
+\begingroup
+\renewcommand{\section}[2]{\vspace{4pt}{\sffamily\normalsize\bfseries\color{SWInk} 参考文献}\vspace{2pt}}
+\begin{thebibliography}{9}
+\footnotesize\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}
+\bibitem{festive} J. Jiang, V. Sekar, H. Zhang. Improving Fairness, Efficiency, and Stability in HTTP-based Adaptive Video Streaming with FESTIVE. \textit{ACM CoNEXT}, 2012.
+\bibitem{bba} T.-Y. Huang, R. Johari, N. McKeown, M. Trunnell, M. Watson. A Buffer-Based Approach to Rate Adaptation: Evidence from a Large Video Streaming Service. \textit{ACM SIGCOMM}, 2014.
+\bibitem{mpc} X. Yin, A. Jindal, V. Sekar, B. Sinopoli. A Control-Theoretic Approach for Dynamic Adaptive Video Streaming over HTTP. \textit{ACM SIGCOMM}, 2015.
+\bibitem{pensieve} H. Mao, R. Netravali, M. Alizadeh. Neural Adaptive Video Streaming with Pensieve. \textit{ACM SIGCOMM}, 2017.
+\bibitem{hsdpa} H. Riiser, P. Vigmostad, C. Griwodz, P. Halvorsen. Commute Path Bandwidth Traces from 3G Networks: Analysis and Applications. \textit{ACM MMSys}, 2013.
+\end{thebibliography}
+\endgroup
+
+% ============================================================
+%  APPENDIX (Independent numbering A-1.., excluded from 6-page body)
+% ============================================================
+\startappendix
+
+\section{提交文件清单}
+
+表~\ref{tab:manifest} 列出随本报告一并打包提交的全部文件与目录，与最终提交压缩包 \texttt{StreamWise-Topic8.zip} 内部结构完全一致。
+
+\begin{table}[H]
+\centering
+\caption{StreamWise 提交压缩包文件清单}
+\label{tab:manifest}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}c l Y@{}}
+  \toprule
+  \swheadc{序号} & \swheadm{文件 / 目录名} & \swheadm{说明} \\
+  \midrule
+  1  & \texttt{report.pdf} & 项目技术报告（即本文档，含封面、6 页正文及附录 A/B） \\
+  2  & \texttt{README.md} & 项目总览、快速开始、核心实验结果与文档导航 \\
+  3  & \texttt{environment.yml} & Conda 环境配置（Python 3.12、FFmpeg、SQLite 及全部依赖） \\
+  4  & \texttt{pyproject.toml} & Python 包配置与 6 个 CLI 入口点（含 \texttt{streamwise-live}） \\
+  5  & \texttt{src/} & 完整源码：\texttt{common/}（协议与加密）、\texttt{media/}（分片与 PSNR）、\texttt{server/}（并发与限速）、\texttt{client/}（播放模型、缓存与滑窗）、\texttt{abr/}（规则与 Q-learning）、\texttt{live/}（运行时调速与看板）、\texttt{analysis/}、\texttt{sim/}、\texttt{experiments/} \\
+  6  & \texttt{scripts/} & 静态三路/四路演示（\texttt{demo.sh}、\texttt{demo\_enhanced.sh}）、WSLg 窗口布局与看板脚本、抓包脚本（\texttt{capture.sh}）、挪威 3G 轨迹下载与 Q-learning 扫参脚本 \\
+  7  & \texttt{tests/} & 单元测试与端到端集成测试（14 个文件共 107 个测试函数，覆盖协议、媒体、限速、ABR、加密、滑窗、仿真器与实时看板） \\
+  8  & \texttt{experiments/} & 5 份 TOML 实验配置（\texttt{smoke}、\texttt{default}、\texttt{bba\_sensitivity}、\texttt{qlearning}、\texttt{encryption}） \\
+  9  & \texttt{models/} & 离线训练并交付的 Q-learning 模型文件（\texttt{qlearning-bbb.json}） \\
+  10 & \texttt{traces/} & 内置带宽轨迹文件（\texttt{drop.txt}、\texttt{drop\_recover.txt}、\texttt{fluctuating.txt}、\texttt{demo\_shared.txt}） \\
+  11 & \texttt{tools/} & Wireshark Lua 协议解析插件（\texttt{tools/wireshark/streamwise.lua}，兼容 3.x/4.x 与加密记录） \\
+  12 & \texttt{docs/} & 完整设计文档、测试报告、用户手册、E-01/E-02/E-03 专题文档、海报讲解及全部高清实验图表（\texttt{docs/figures/}） \\
+  13 & \texttt{poster/streamwise-poster-v2.pdf} & A0 横版学术会议风格项目海报最终版 \\
+  14 & \texttt{demo/} & 功能演示录屏（\texttt{demo\_live.mp4}，34\,s 四路共享瓶颈骤降与恢复实录）与实时看板截图（\texttt{live\_dashboard.png}、\texttt{live\_dashboard\_recovery.png}） \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{designnote}[关于大体积生成物剔除与复现的说明]
+本提交压缩包严格排除 \texttt{.git/}、\texttt{\_\_pycache\_\_/}、\texttt{.pytest\_cache/}、大体积源视频与离线 TS 分片（\texttt{media/}）、运行时日志（\texttt{logs/}）、实测 3G 原始轨迹（\texttt{traces/hsdpa/}）及预共享密钥（\texttt{*.psk}），以保持包体精简；上述全部中间产物均可按附录~B 所列命令一键复现。
+\end{designnote}
+
+\clearpage
+\section{环境配置与使用手册}
+
+以下全部命令均在项目根目录及已激活的 \texttt{streamwise} Conda 环境下运行（适用 Linux 与 Windows WSL2/WSLg，无需 root 权限即可使用 FFmpeg、\texttt{ffplay} 与 \texttt{sqlite3}）。
+
+\subsection{环境安装与自动化测试}
+\begin{lstlisting}[language=bash, caption=创建 Conda 环境、注册 CLI 并运行全套测试]
+conda env create -f environment.yml
+conda activate streamwise
+pip install -e . --no-deps        # 若 streamwise-live 等入口尚未注册则执行一次
+pytest                            # 运行全部单元与端到端测试（约 15 s）
+\end{lstlisting}
+
+\subsection{离线媒体准备与 6 档对齐分片}
+下载 Big Buck Bunny 源视频（275\,MB，CC BY 3.0）并切分 180\,s（36 片）标准素材及可选 10 分钟（120 片）长流素材：
+\begin{lstlisting}[language=bash, caption=下载源视频并生成 6 档 5\,s 关键帧对齐 MPEG-TS 分片]
+mkdir -p media/raw
+curl -L -o media/raw/bbb.zip \
+  https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_30fps_normal.mp4.zip
+unzip media/raw/bbb.zip -d media/raw && rm media/raw/bbb.zip
+# 标准 180 s 素材（6 档 240p-1080p + manifest.json + quality.json）
+streamwise-media segment media/raw/bbb_sunflower_1080p_30fps_normal.mp4 \
+  --name bbb --start 30 --duration 180
+# E-03 长流故障实验用的 10 分钟素材（120 片，跳过 PSNR 计算）
+streamwise-media segment media/raw/bbb_sunflower_1080p_30fps_normal.mp4 \
+  --name bbblong --start 0 --duration 600 --no-quality
+\end{lstlisting}
+
+\subsection{服务端、客户端与三项扩展运行方式}
+\begin{lstlisting}[language=bash, caption=基础流式传输、SQLite 日志导出与三项扩展命令行示例]
+# 1. 基础服务端与客户端（双终端运行；--player none 为无界面模式）
+streamwise-server --trace traces/drop.txt                  # 默认 9000 端口，按连接限速
+streamwise-client --name c1 --abr buffer                   # BBA-0（支持 throughput / fixed:3）
+sqlite3 -header -csv logs/server.db "SELECT * FROM transmissions" > transmissions.csv
+
+# 2. E-01 智能码率自适应（直接使用已交付模型 models/qlearning-bbb.json）
+streamwise-client --name c_ql --abr qlearning
+
+# 3. E-02 AES-256-GCM 端到端加密（配合 PSK 双向认证）
+openssl rand -hex 32 > secret.psk
+streamwise-server --encryption required --psk-file secret.psk
+streamwise-client --name c_enc --psk-file secret.psk
+
+# 4. E-03 滑动窗口抗频繁连接重置（每 15 s 断开连接，双连接 64 KiB 滑窗无缝续播）
+streamwise-server --rate-mbps 4 --shaping-scope client --reset-after-s 15
+streamwise-client --name c_win --transport window --connections 2 --window 16 --chunk-kb 64
+\end{lstlisting}
+
+\clearpage
+\subsection{实时交互演示（\texttt{streamwise-live}）与静态脚本演示}
+最新 \texttt{streamwise-live} 提供独立运行态调速栈与浏览器监控看板（默认监听 \texttt{http://127.0.0.1:8000}，控制 API 监听 \texttt{127.0.0.1:9100}），支持单视频动态调速（0--12\,Mbps 滑块，0 可阻断链路演示卡顿与恢复）与四客户端共享瓶颈对比（0.1--40\,Mbps 滑块）。两种模式默认开启音频（\texttt{--mute} 静音），WSLg 下自动将视频窗排布于屏幕左侧（单路左半屏 / 四路左 70\% 无缝 2$\times$2 网格），浏览器看板置于右侧：
+\begin{lstlisting}[language=bash, caption=streamwise-live 单视频/四客户端实时交互演示与静态脚本演示]
+streamwise-live                       # 单视频默认演示：BBA-0，初始 8 Mbps，开启音频
+streamwise-live throughput            # 单视频吞吐量法（支持 bba / ql / fixed:3）
+streamwise-live qlearning --headless  # 无视频窗模式（仅浏览器看板，适合无 WSLg 环境）
+streamwise-live run --initial-mbps 30 # 四客户端共享瓶颈（Thr / BBA-0 / Fixed:3 / Q-learning）
+streamwise-live rate 2.0              # 通过命令行实时调整当前共享带宽至 2.0 Mbps
+scripts/demo.sh                       # 静态三路同屏演示（30 -> 4 -> 30 Mbps 共享链路）
+\end{lstlisting}
+
+\subsection{实验复现与 Wireshark 实机抓包}
+\begin{lstlisting}[language=bash, caption=批量实验、Q-learning 复训/验证与 Wireshark Lua 抓包命令]
+# 批量实验与基准测试（各约 4-11 分钟，输出 summary.md、图表与 SQLite 原始日志）
+streamwise-experiment run experiments/default.toml --out results/default
+streamwise-experiment run experiments/bba_sensitivity.toml --out results/bba_sensitivity
+streamwise-experiment run experiments/qlearning.toml --out results/qlearning
+streamwise-experiment run experiments/encryption.toml --out results/encryption
+streamwise-experiment crypto-bench && streamwise-experiment window-bench
+
+# E-01 复训、仿真器留出集评估与真机对齐验证
+scripts/fetch_hsdpa_traces.sh
+streamwise-sim train --seed 1 --out models/qlearning-bbb.json
+streamwise-sim evaluate --abr throughput --abr buffer --abr qlearning --reference qlearning
+streamwise-sim validate results/default
+
+# Wireshark / tshark 抓包与协议解析（图形界面可将 lua 复制至个人 plugins 目录）
+scripts/capture.sh 9000 logs/session.pcapng
+tshark -X lua_script:tools/wireshark/streamwise.lua -r logs/session.pcapng -Y streamwise
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{\figdir/wireshark-throughput-drop.png}
+\caption{Wireshark 实机回环抓包统计的 TCP 负载吞吐（\texttt{traces/drop.txt}），与 60.5\,s 处 8$\rightarrow$1\,Mbps 骤降吻合}
+\label{fig:ws-drop}
+\end{figure}
+
+\textbf{常见排查}：若提示 \texttt{ffplay not found}，请确认已激活 \texttt{streamwise} 环境；远程 SSH 或无显示环境添加 \texttt{--player none}（\texttt{streamwise-live} 用 \texttt{--headless}），无声卡设备添加 \texttt{--mute}；若 WSLg 窗口偏移可查看日志目录中的 \texttt{layout.log} 或用 \texttt{--video-x/--video-y} 手动覆盖；若 \texttt{tshark} 报权限不足，执行 \texttt{sudo usermod -aG wireshark "\$USER"} 并重新登录。
+
+\end{document}
